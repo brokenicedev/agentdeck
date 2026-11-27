@@ -17,7 +17,7 @@ struct MarketplacePage: View {
     @State private var rateLimitedUntil: Date?
     @State private var loadedSkills = false
 
-    @State private var servers: [RegistryServer] = []
+    @State private var servers: [MarketplaceMCPServer] = []
     @State private var nextCursor: String?
     @State private var loadingServers = false
     @State private var serverError: String?
@@ -37,7 +37,7 @@ struct MarketplacePage: View {
     var body: some View {
         Page(description: tab == .skills
              ? tr("Skills from {1}. Add more sources in Settings › General.", model.skillSources.map(\.displayName).joined(separator: ", "))
-             : tr("MCP servers from the official registry (registry.modelcontextprotocol.io).")) {
+             : tr("MCP servers from the Claude Marketplace (connectors) and the official MCP registry.")) {
             HStack(spacing: 10) {
                 SearchBox(text: $search, prompt: tab == .skills ? tr("Search skills") : tr("Search MCP servers"))
                 Spacer()
@@ -224,15 +224,19 @@ struct MarketplacePage: View {
         }
     }
 
-    private func serverCard(_ server: RegistryServer) -> some View {
+    private func serverCard(_ server: MarketplaceMCPServer) -> some View {
         let installed = model.isInstalled(kind: .mcp, name: server.configName)
-        let kinds = Set(server.packages.map(\.registryType)).sorted() + (server.remotes.isEmpty ? [] : ["remote"])
+        let kinds = server.registry.map {
+            Set($0.packages.map(\.registryType)).sorted() + ($0.remotes.isEmpty ? [] : ["remote"])
+        } ?? [server.claude?.kind == .hosted ? "remote" : "local"]
         return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 12) {
                 KindGlyph(kind: .mcp, size: 34)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(server.displayName).font(.headline).lineLimit(1)
-                    Text(server.name).font(.caption2.monospaced()).foregroundStyle(.tertiary).lineLimit(1)
+                    if let subtitle = server.subtitle {
+                        Text(subtitle).font(.caption2).foregroundStyle(.tertiary).lineLimit(1)
+                    }
                     Text(server.summary ?? tr("No description"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -240,19 +244,27 @@ struct MarketplacePage: View {
                 }
             }
             HStack(spacing: 6) {
+                Chip(text: server.sourceLabel, systemImage: "shippingbox")
                 ForEach(kinds, id: \.self) { Chip(text: $0) }
-                if let version = server.version { Chip(text: "v\(version)") }
+                if let version = server.registry?.version { Chip(text: "v\(version)") }
                 if installed { Chip(text: tr("Installed"), systemImage: "checkmark", color: Semantic.success) }
                 Spacer()
-                if let link = (server.websiteURL ?? server.repositoryURL).flatMap(URL.init(string:)) {
+                if let link = server.websiteURL.flatMap(URL.init(string:)) {
                     Button { NSWorkspace.shared.open(link) } label: { Image(systemName: "arrow.up.right.square") }
                         .buttonStyle(.borderless)
                         .help(tr("Open website"))
                 }
-                Button(installed ? tr("Install again…") : tr("Install…")) {
-                    install = NewItemRequest(draft: .from(server), scope: nil, lockKind: true)
+                Button {
+                    installMCPServer(server, installed: installed)
+                } label: {
+                    if downloading == server.id {
+                        ProgressView().controlSize(.mini)
+                    } else {
+                        Text(installed ? tr("Install again…") : tr("Install…"))
+                    }
                 }
                 .buttonStyle(.soft)
+                .disabled(downloading != nil)
             }
         }
         .padding(16)
@@ -260,17 +272,48 @@ struct MarketplacePage: View {
         .card()
     }
 
+    private func installMCPServer(_ server: MarketplaceMCPServer, installed: Bool) {
+        if let claude = server.claude, claude.kind == .desktopExtension {
+            downloading = server.id
+            Task {
+                do {
+                    let result = try await MCPBInstaller.install(claude)
+                    install = NewItemRequest(draft: .from(server, config: result.config), scope: nil, lockKind: true)
+                    model.showToast(tr("Desktop extension unpacked."))
+                } catch {
+                    model.showToast(tr("Error: {1}", error.localizedDescription), isError: true)
+                }
+                downloading = nil
+            }
+            return
+        }
+        install = NewItemRequest(draft: .from(server), scope: nil, lockKind: true)
+    }
+
     private func loadServers(reset: Bool) async {
         loadingServers = true
         serverError = nil
+        let claudeEntries = ClaudeConnectorsCatalog.matching(search).map(MarketplaceMCPServer.init(claude:))
         do {
             let page = try await MCPRegistry.search(search, cursor: reset ? nil : nextCursor)
-            servers = reset ? page.servers : servers + page.servers
+            var registry = page.servers.map(MarketplaceMCPServer.init(registry:))
+            let claudeIDs = Set(claudeEntries.map(\.configName))
+            registry.removeAll { claudeIDs.contains($0.configName) }
+            let merged = claudeEntries + registry
+            servers = reset ? merged : dedupeServers(servers + merged)
             nextCursor = page.next
         } catch {
-            if !(error is CancellationError) { serverError = "\(error.localizedDescription)" }
+            if !(error is CancellationError) {
+                serverError = "\(error.localizedDescription)"
+                if reset { servers = claudeEntries }
+            }
         }
         loadingServers = false
+    }
+
+    private func dedupeServers(_ list: [MarketplaceMCPServer]) -> [MarketplaceMCPServer] {
+        var seen = Set<String>()
+        return list.filter { seen.insert($0.id).inserted }
     }
 
     // MARK: Rate limit

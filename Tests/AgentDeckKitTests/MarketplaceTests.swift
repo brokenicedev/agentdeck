@@ -86,4 +86,31 @@ struct MarketplaceTests {
         #expect(Creator.slug("Release Notes!") == "release-notes")
         #expect(Creator.slug("  API  helper ") == "api-helper")
     }
+
+    @Test func claudeConnectorsSearchIncludesSpark() {
+        let spark = ClaudeConnectorsCatalog.matching("spark")
+        #expect(spark.contains { $0.id == "claude.spark" })
+        #expect(spark.first?.kind == .desktopExtension)
+    }
+
+    @Test func readRuleAppliesToSelectedProjectsOnly() {
+        let root = FileManager.default.temporaryDirectory.appending(path: "agentdeck-proj-\(UUID().uuidString)").path
+        let other = FileManager.default.temporaryDirectory.appending(path: "agentdeck-proj-\(UUID().uuidString)").path
+        let rule = ReadRule(
+            tool: .cursor, kind: .skill, scope: .project, path: ".claude/skills", format: .skillsDirectory,
+            origin: .custom, isCopyTarget: false, projectPaths: [root]
+        )
+        #expect(rule.applies(to: .project(root)))
+        #expect(!rule.applies(to: .project(other)))
+        #expect(!rule.applies(to: .global))
+    }
+
+    @Test func mcpbSubstitutesDirectory() throws {
+        let root = URL(fileURLWithPath: "/tmp/spark-ext")
+        let config = MCPBInstaller.substituteDirectory(JSONObject([
+            .init(key: "command", value: .string("node")),
+            .init(key: "args", value: .array([.string("${__dirname}/server/index.js")])),
+        ]), root: root)
+        #expect(config["args"] == .array([.string("/tmp/spark-ext/server/index.js")]))
+    }
 }

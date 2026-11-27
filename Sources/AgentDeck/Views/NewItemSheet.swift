@@ -28,7 +28,23 @@ struct NewItemDraft {
         var draft = NewItemDraft(kind: .mcp)
         draft.name = server.configName
         draft.origin = server.name
-        let config = server.configuration()
+        applyMCPConfig(server.configuration(), to: &draft)
+        return draft
+    }
+
+    static func from(_ entry: MarketplaceMCPServer, config: JSONObject? = nil) -> NewItemDraft {
+        var draft = NewItemDraft(kind: .mcp)
+        draft.name = entry.configName
+        if let claude = entry.claude {
+            draft.origin = tr("Claude Marketplace · {1}", claude.name)
+        } else {
+            draft.origin = entry.subtitle ?? entry.displayName
+        }
+        applyMCPConfig(config ?? entry.configuration(), to: &draft)
+        return draft
+    }
+
+    private static func applyMCPConfig(_ config: JSONObject, to draft: inout NewItemDraft) {
         if let url = config["url"]?.stringValue {
             draft.remote = true
             draft.url = url
@@ -38,7 +54,6 @@ struct NewItemDraft {
             draft.arguments = (config["args"]?.arrayValue ?? []).compactMap(\.stringValue).joined(separator: "\n")
         }
         draft.environment = (config["env"]?.objectValue?.entries ?? []).map { "\($0.key)=\($0.value.stringValue ?? "")" }.joined(separator: "\n")
-        return draft
     }
 }
 

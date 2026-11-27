@@ -174,11 +174,14 @@ public struct ReadRule: Codable, Hashable, Sendable, Identifiable {
     public var isCopyTarget: Bool
     public var label: String?
     public var enabledByDefault: Bool
+    /// When `scope` is `.project`, limits the rule to these project roots. `nil` or empty = every added project.
+    public var projectPaths: [String]?
 
     public init(
         tool: ToolID, kind: ItemKind, scope: RuleScope, path: String, format: SourceFormat,
         keyPath: [String] = [], origin: RuleOrigin = .native, readOnly: Bool = false,
-        isCopyTarget: Bool = true, label: String? = nil, enabledByDefault: Bool = true
+        isCopyTarget: Bool = true, label: String? = nil, enabledByDefault: Bool = true,
+        projectPaths: [String]? = nil
     ) {
         self.tool = tool
         self.kind = kind
@@ -191,13 +194,41 @@ public struct ReadRule: Codable, Hashable, Sendable, Identifiable {
         self.isCopyTarget = isCopyTarget
         self.label = label
         self.enabledByDefault = enabledByDefault
+        self.projectPaths = projectPaths
     }
 
     public var id: String {
-        "\(tool.rawValue)|\(scope.rawValue)|\(kind.rawValue)|\(path)|\(keyPath.joined(separator: "."))"
+        let projects = projectPaths?.map { URL(fileURLWithPath: $0).standardizedFileURL.path }.sorted().joined(separator: "|") ?? "*"
+        return "\(tool.rawValue)|\(scope.rawValue)|\(projects)|\(kind.rawValue)|\(path)|\(keyPath.joined(separator: "."))"
+    }
+
+    /// Whether this rule should run when scanning `target`.
+    public func applies(to target: Scope) -> Bool {
+        switch (scope, target) {
+        case (.global, .global): return true
+        case (.project, .project(let path)):
+            guard let filter = projectPaths, !filter.isEmpty else { return true }
+            let root = URL(fileURLWithPath: path).standardizedFileURL.path
+            return filter.map { URL(fileURLWithPath: $0).standardizedFileURL.path }.contains(root)
+        default: return false
+        }
+    }
+
+    public func scopeSummary(projectName: (String) -> String) -> String {
+        switch scope {
+        case .global: return tr("global")
+        case .project:
+            if let projectPaths, !projectPaths.isEmpty {
+                let names = projectPaths.prefix(3).map(projectName)
+                let suffix = projectPaths.count > 3 ? tr(" +{1} more", String(projectPaths.count - 3)) : ""
+                return names.joined(separator: ", ") + suffix
+            }
+            return tr("in every project")
+        }
     }
 
     public func resolve(scope target: Scope, home: URL) -> SourceLocation? {
+        guard applies(to: target) else { return nil }
         let base: URL
         switch (scope, target) {
         case (.global, .global): base = home

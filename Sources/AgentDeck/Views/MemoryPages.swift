@@ -76,20 +76,28 @@ private struct MemoryFolderCard: View {
                 Text("\(folder.entries.count)")
                     .font(.system(size: 22, weight: .bold, design: .rounded))
             }
-            HStack(spacing: 6) {
-                ForEach(types.keys.sorted(), id: \.self) { type in
-                    Chip(text: "\(types[type]?.count ?? 0) \(type)", color: MemoryTypeStyle.color(type))
+            HStack(alignment: .center, spacing: 6) {
+                if types.isEmpty {
+                    Chip(text: tr("No memories yet"))
+                } else {
+                    ForEach(types.keys.sorted(), id: \.self) { type in
+                        Chip(text: "\(types[type]?.count ?? 0) \(type)", color: MemoryTypeStyle.color(type))
+                    }
                 }
-                Spacer()
-                if let date = folder.lastModified {
-                    Text(date, style: .relative)
-                        .font(.caption)
-                        .foregroundStyle(.tertiary)
+                Spacer(minLength: 8)
+                Group {
+                    if let date = folder.lastModified {
+                        Text(date, style: .relative)
+                            .font(.caption)
+                            .foregroundStyle(.tertiary)
+                    }
                 }
+                .frame(minWidth: 52, minHeight: 16, alignment: .trailing)
             }
+            .frame(minHeight: 26)
         }
         .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: 118, alignment: .leading)
         .card(tint: hovering ? Color(hex: 0xEC4899) : nil)
         .contentShape(RoundedRectangle(cornerRadius: 14))
         .onHover { hovering = $0 }
