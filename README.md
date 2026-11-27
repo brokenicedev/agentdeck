@@ -124,3 +124,4 @@ English text is the key in code; other languages are dictionaries.
 `dist/AgentDeck.app` is ad-hoc signed: on another Mac, open it the first time with right-click › Open.
 To avoid that, sign it with a Developer ID and notarize it. Updates can be added with Sparkle.
 # agentdeck
+# agentdeck
