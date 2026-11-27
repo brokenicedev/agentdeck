@@ -32,3 +32,4 @@ Resources/AppIcon.iconset/
 *.swp
 *~
 .#*
+.cursor
