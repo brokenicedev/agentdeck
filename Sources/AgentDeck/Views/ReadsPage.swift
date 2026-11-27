@@ -10,7 +10,13 @@ private enum ReadsFilter: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
-/// "Who reads what": paths read by each tool, with compatibility and custom reads.
+private enum RuleApplication: Hashable {
+    case global
+    case allProjects
+    case selectedProjects
+}
+
+/// Where each tool looks on disk (native, compatibility, custom paths).
 struct ReadsPage: View {
     @Environment(AppModel.self) private var model
     @State private var search = ""
@@ -19,7 +25,7 @@ struct ReadsPage: View {
 
     var body: some View {
         let all = Catalog.allRules(state: model.state)
-        Page(description: tr("Where each tool looks for its configuration. Enable the compatibility reads you configured (e.g. Cursor reading .claude/skills) or add new ones.")) {
+        Page(description: tr("Folders and files AgentDeck checks for each tool. Toggle compatibility paths or add custom scan paths. Global items are managed from the Global page and Tools.")) {
             HStack(spacing: 10) {
                 SearchBox(text: $search, prompt: tr("Search paths"))
                 Spacer()
@@ -27,7 +33,7 @@ struct ReadsPage: View {
                 Button {
                     creating = true
                 } label: {
-                    Label(tr("New Read"), systemImage: "plus")
+                    Label(tr("Add scan path"), systemImage: "plus")
                 }
                 .buttonStyle(.gradient)
                 .controlSize(.large)
@@ -47,7 +53,7 @@ struct ReadsPage: View {
                 }
             }
         }
-        .pageHeader(tr("Reads"))
+        .pageHeader(tr("Scan paths"))
         .sheet(isPresented: $creating) {
             NewReadSheet()
         }
@@ -83,7 +89,9 @@ private struct RuleRow: View {
                 HStack(spacing: 6) {
                     Text(rule.kind.displayName)
                     Text("·")
-                    Text(rule.scope == .global ? tr("global") : tr("in every project"))
+                    Text(rule.scopeSummary { path in
+                        model.projects.first(where: { $0.path == path })?.name ?? (path as NSString).lastPathComponent
+                    })
                     if let label = rule.label {
                         Text("·")
                         Text(tr(label))
@@ -123,15 +131,18 @@ private struct NewReadSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var tool: ToolID = .cursor
-    @State private var scope: RuleScope = .project
+    @State private var application: RuleApplication = .allProjects
+    @State private var selectedProjectPaths: Set<String> = []
     @State private var kind: ItemKind = .skill
     @State private var path = ""
+
+    private var ruleScope: RuleScope { application == .global ? .global : .project }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(tr("New Read")).font(.title3.weight(.bold))
-                Text(tr("Tell AgentDeck that a tool also reads another path, so it shows up in “who sees it”."))
+                Text(tr("Add scan path")).font(.title3.weight(.bold))
+                Text(tr("Tell AgentDeck to check an extra path for a tool, so items show up in “who sees it”. This does not change the tool's own settings."))
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
@@ -141,8 +152,47 @@ private struct NewReadSheet: View {
                 }
                 Divider().padding(.leading, 18)
                 formRow(tr("Scope")) {
-                    SegmentedPills(selection: $scope, options: [RuleScope.project, .global],
-                                   label: { $0 == .project ? tr("In every project") : tr("Global") })
+                    SegmentedPills(selection: $application,
+                                   options: [RuleApplication.global, .allProjects, .selectedProjects],
+                                   label: { option in
+                        switch option {
+                        case .global: tr("Global")
+                        case .allProjects: tr("Every project")
+                        case .selectedProjects: tr("Selected projects")
+                        }
+                    })
+                }
+                if application == .selectedProjects {
+                    Divider().padding(.leading, 18)
+                    VStack(alignment: .leading, spacing: 8) {
+                        if model.projects.isEmpty {
+                            Text(tr("Add projects first to limit a scan path."))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .padding(.horizontal, 18)
+                                .padding(.vertical, 10)
+                        } else {
+                            ForEach(model.projects) { project in
+                                Toggle(isOn: Binding(
+                                    get: { selectedProjectPaths.contains(project.path) },
+                                    set: { on in
+                                        if on { selectedProjectPaths.insert(project.path) }
+                                        else { selectedProjectPaths.remove(project.path) }
+                                    }
+                                )) {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(project.name)
+                                        Text(model.abbreviate(project.path))
+                                            .font(.caption2.monospaced())
+                                            .foregroundStyle(.secondary)
+                                            .lineLimit(1)
+                                    }
+                                }
+                                .padding(.horizontal, 18)
+                                .padding(.vertical, 6)
+                            }
+                        }
+                    }
                 }
                 Divider().padding(.leading, 18)
                 formRow(tr("Kind")) {
@@ -154,7 +204,7 @@ private struct NewReadSheet: View {
                 }
                 Divider().padding(.leading, 18)
                 formRow(tr("Path")) {
-                    TextField(scope == .project ? ".claude/rules" : "~/.claude/rules", text: $path)
+                    TextField(ruleScope == .project ? ".claude/rules" : "~/.claude/rules", text: $path)
                         .font(.body.monospaced())
                         .glassField()
                         .frame(width: 260)
@@ -163,7 +213,7 @@ private struct NewReadSheet: View {
             .padding(.vertical, 6)
             .card()
 
-            Text(tr("Example: Cursor · In every project · Skills · .claude/skills means “Cursor reads skills from the .claude/skills folder of every project”."))
+            Text(tr("Example: Cursor · Selected projects · Skills · .claude/skills scans that folder only in the projects you pick."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
 
@@ -177,12 +227,20 @@ private struct NewReadSheet: View {
                 }
                 .buttonStyle(.gradient)
                 .keyboardShortcut(.defaultAction)
-                .disabled(path.trimmingCharacters(in: .whitespaces).isEmpty)
+                .disabled(!canAdd)
             }
         }
         .padding(22)
         .frame(width: 640)
         .background(AppBackground())
+    }
+
+    private var canAdd: Bool {
+        guard !path.trimmingCharacters(in: .whitespaces).isEmpty else { return false }
+        if application == .selectedProjects {
+            return !selectedProjectPaths.isEmpty
+        }
+        return true
     }
 
     private func formRow<Control: View>(_ title: String, @ViewBuilder control: () -> Control) -> some View {
@@ -197,13 +255,17 @@ private struct NewReadSheet: View {
 
     private func add() -> Bool {
         var path = path.trimmingCharacters(in: .whitespaces)
-        if scope == .global, !path.hasPrefix("~/"), !path.hasPrefix("/") {
+        if application == .global, !path.hasPrefix("~/"), !path.hasPrefix("/") {
             path = "~/" + path
         }
         let (format, keyPath) = Catalog.inferredFormat(kind: kind, path: path)
+        let projectPaths: [String]? = switch application {
+        case .global, .allProjects: nil
+        case .selectedProjects: Array(selectedProjectPaths)
+        }
         return model.addCustomRule(ReadRule(
-            tool: tool, kind: kind, scope: scope, path: path, format: format, keyPath: keyPath,
-            origin: .custom, isCopyTarget: false
+            tool: tool, kind: kind, scope: ruleScope, path: path, format: format, keyPath: keyPath,
+            origin: .custom, isCopyTarget: false, projectPaths: projectPaths
         ))
     }
 }

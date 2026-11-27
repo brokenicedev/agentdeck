@@ -163,7 +163,7 @@ struct ResetSheet: View {
                 .card()
 
                 if !plan.kept.isEmpty {
-                    Label(tr("{1} will keep seeing {2} items of other tools (e.g. {3}) through compatibility reads: they are not touched. You can turn them off in Reads.", tool.displayName, String(plan.kept.count), plan.kept.prefix(2).map(\.name).joined(separator: ", ")),
+                    Label(tr("{1} will keep seeing {2} items of other tools (e.g. {3}) through compatibility reads: they are not touched. You can turn them off in Scan paths.", tool.displayName, String(plan.kept.count), plan.kept.prefix(2).map(\.name).joined(separator: ", ")),
                           systemImage: "info.circle.fill")
                         .font(.caption)
                         .foregroundStyle(.secondary)

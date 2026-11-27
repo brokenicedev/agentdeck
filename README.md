@@ -7,7 +7,7 @@ skills, MCP servers, rules, instruction files (CLAUDE.md / AGENTS.md), agents, c
 - See **who sees what**: which tool reads each item, in each project, including global items inherited by projects.
 - **Copy** items between projects and between tools, with automatic format conversion.
 - **Create and install** skills, MCP servers, rules, agents and commands for several tools and projects at once.
-- **Marketplace**: skills from GitHub repositories and MCP servers from the official MCP registry.
+- **Marketplace**: skills from GitHub repositories; MCP servers from the **Claude Marketplace** (hosted connectors and `.mcpb` extensions such as Spark) plus the official MCP registry.
 - **Preview and edit** any markdown item (skills, rules, agents…) from anywhere, or open it in your editor.
 - **Clean up** a tool (factory reset) and **undo** anything from the backups.
 - Interface in **English** (default) or **Italian**.

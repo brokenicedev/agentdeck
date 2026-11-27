@@ -27,7 +27,7 @@ public enum Scanner {
         // 1. Group rules by physical location: several tools may read the same path.
         var locations: [String: SourceLocation] = [:]
         var order: [String] = []
-        for rule in rules where installed.contains(rule.tool) {
+        for rule in rules where installed.contains(rule.tool) && rule.applies(to: scope) {
             guard let location = rule.resolve(scope: scope, home: home) else { continue }
             let key = location.id
             if var existing = locations[key] {

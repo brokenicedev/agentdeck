@@ -52,6 +52,12 @@ extension GuideTopic {
                         ("+", "Il tool non lo vede: clicca per copiarglielo."),
                         ("–", "Il tool non supporta quel tipo di elemento in questo ambito."),
                     ]),
+                    .heading("Tre posti diversi"),
+                    .table([
+                        ("**Globale** (sidebar)", "Vedi e modifichi skill, MCP, rules… nella configurazione utente (`~/.cursor`, `~/.claude`, …)."),
+                        ("**Tool**", "Stato di installazione, conteggi e **percorsi globali** per ogni assistente; apri **Percorsi · Globale** per vedere cosa esiste su disco."),
+                        ("**Percorsi di scansione**", "Elenco tecnico di **dove AgentDeck cerca** (nativo, compatibilità, percorsi personalizzati). Non sostituisce Globale: non crea file, dice solo all'app dove guardare."),
+                    ]),
                 ]
             )
         case .kinds:
@@ -337,7 +343,7 @@ extension GuideTopic {
         case .marketplace:
             GuideSection(
                 title: "Marketplace", symbol: "shippingbox.fill", color: Color(hex: 0xF97316),
-                intro: "Skill da repository GitHub e server MCP dal registry ufficiale MCP, installabili in un passo.",
+                intro: "Skill da repository GitHub e server MCP dal Marketplace Claude (connettori) e dal registry MCP ufficiale, installabili in un passo.",
                 blocks: [
                     .steps([
                         "Apri **Marketplace** e scegli **Skill** o **Server MCP**.",
@@ -346,6 +352,7 @@ extension GuideTopic {
                     ]),
                     .bullets([
                         "Le fonti delle skill sono repository GitHub (`anthropics/skills` di default). Aggiungine altre in **Impostazioni › Generale**, es. `proprietario/repo` o il link a una cartella.",
+                        "**Server MCP** mostra i connettori ufficiali di Claude (es. Spark, Gmail, Notion) e i risultati da registry.modelcontextprotocol.io. Le estensioni desktop come **Spark** scaricano un `.mcpb` in Application Support; Spark Mail deve essere aperto con **Spark CLI** attivo (Impostazioni › AI Agents).",
                         "«Installata» vuol dire che un elemento con quel nome esiste già da qualche parte.",
                         "Il marketplace è l'unica parte dell'app che usa la rete, e solo quando è aperto. Si spegne da Impostazioni › Generale.",
                     ]),
@@ -377,8 +384,10 @@ extension GuideTopic {
                     .bullets([
                         "Ogni card mostra se il tool è installato e quante skill, MCP, rules e istruzioni globali vede.",
                         "Sotto, per ogni tool, i **percorsi globali** (pallino verde = esiste) e cosa cerca in ogni progetto.",
-                        "Il menu **…** della card contiene **Ripristino di fabbrica…**.",
+                        "Il menu **…** della card: **Mostra percorsi** (vista per ambito) e **Ripristino di fabbrica…**.",
+                        "In **Percorsi · Globale** trovi anche il pulsante verso **Percorsi di scansione** (compatibilità e regole personalizzate).",
                     ]),
+                    .tip("Per **aggiungere o cambiare** skill/MCP globali usa la pagina **Globale**, non Percorsi di scansione."),
                 ]
             )
         case .reset:
@@ -402,8 +411,8 @@ extension GuideTopic {
             )
         case .reads:
             GuideSection(
-                title: "Letture", symbol: "eye.fill", color: Color(hex: 0x06B6D4),
-                intro: "L'elenco di dove ogni tool cerca la configurazione. È la base di «chi vede cosa».",
+                title: "Percorsi di scansione", symbol: "folder.badge.gearshape", color: Color(hex: 0x06B6D4),
+                intro: "Quali cartelle AgentDeck controlla per ogni tool. Per modificare skill e MCP globali usa **Globale** e **Tool**; qui regoli la discovery (compatibilità e percorsi personalizzati).",
                 blocks: [
                     .table([
                         ("nativo", "Percorso che il tool legge per conto suo."),
@@ -411,9 +420,18 @@ extension GuideTopic {
                         ("personalizzato", "Aggiunto da te."),
                     ]),
                     .bullets([
-                        "Usa l'interruttore per attivare o disattivare una lettura: AgentDeck riscansiona subito.",
-                        "**Nuova lettura**: indica tool, ambito (ogni progetto o globale), tipo e percorso. Esempio: Cursor · In ogni progetto · Skill · `.claude/skills`.",
+                        "Usa l'interruttore per attivare o disattivare un percorso: AgentDeck riscansiona subito.",
+                        "**Aggiungi percorso**: tool, ambito, tipo (skill, MCP, …) e percorso relativo o assoluto.",
                     ]),
+                    .heading("Ambito di un percorso"),
+                    .table([
+                        ("**Globale**", "Un solo posto nella home utente, es. `~/.claude/rules`. Usa `~/` o un path assoluto."),
+                        ("**Ogni progetto**", "Lo stesso path **relativo** in **tutti** i progetti della lista AgentDeck, es. `.claude/skills`."),
+                        ("**Progetti selezionati**", "Come «ogni progetto», ma solo nelle cartelle che spunti nella lista (utile se hai molti repo e il path vale solo in alcuni)."),
+                    ]),
+                    .paragraph("Avere un'app installata (es. Spark Mail) **non** aggiunge qui nulla: serve un percorso o un marketplace; Percorsi di scansione descrive solo dove **AgentDeck** guarda su disco."),
+                    .heading("Percorsi nella pagina progetto"),
+                    .paragraph("Il link **Percorsi** dentro un progetto mostra cosa AgentDeck controlla **in quel progetto** (non la lista completa né le regole personalizzate). Per la mappa completa e le compatibilità usa questa sezione **Percorsi di scansione**."),
                     .heading("Percorsi predefiniti"),
                     .table([
                         ("Claude Code · globale", "~/.claude.json (MCP), ~/.claude/skills, agents, commands, rules, CLAUDE.md"),
@@ -424,7 +442,7 @@ extension GuideTopic {
                         ("Codex · progetto", ".codex/config.toml, .codex/skills, AGENTS.md"),
                         ("Claude Desktop", "~/Library/Application Support/Claude/claude_desktop_config.json"),
                     ]),
-                    .warning("Le letture dicono ad AgentDeck cosa leggono i tool: non cambiano la configurazione dei tool. Per cambiare cosa legge davvero Cursor serve la sua impostazione (vedi Domande frequenti)."),
+                    .warning("I percorsi di scansione dicono ad AgentDeck cosa cercare: non cambiano la configurazione dei tool. Per cambiare cosa legge davvero Cursor serve la sua impostazione (vedi Domande frequenti)."),
                 ]
             )
         case .backup:

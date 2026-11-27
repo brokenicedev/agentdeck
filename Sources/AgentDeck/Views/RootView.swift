@@ -215,7 +215,7 @@ struct SidebarView: View {
                         row(.marketplace, tr("Marketplace"), "shippingbox.fill", Color(hex: 0xF97316))
                     }
                     row(.tools, tr("Tools"), "wrench.and.screwdriver.fill", Color(hex: 0x64748B), count: model.installed.count)
-                    row(.reads, tr("Reads"), "eye.fill", Color(hex: 0x06B6D4))
+                    row(.reads, tr("Scan paths"), "folder.badge.gearshape", Color(hex: 0x06B6D4))
                 }
                 .padding(.horizontal, 10)
             }

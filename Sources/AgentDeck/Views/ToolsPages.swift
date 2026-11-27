@@ -210,9 +210,13 @@ struct PathsPage: View {
                     }
                 }
             }
-            Text(tr("Compatibility and custom reads are managed in the Reads section."))
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            Button {
+                model.navigate(.reads)
+            } label: {
+                Text(tr("Manage scan paths (compatibility and custom rules)"))
+            }
+            .buttonStyle(.soft)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .pageHeader(tr("Paths · {1}", model.title(for: scope)))
     }
