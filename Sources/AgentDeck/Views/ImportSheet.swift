@@ -62,8 +62,13 @@ struct ImportSheet: View {
                 SearchBox(text: $search)
             }
 
-            HStack(alignment: .top, spacing: 16) {
-                ScrollView {
+            HStack(spacing: 10) {
+                SectionTitle(text: tr("For tool"))
+                ToolChooser(selection: $tool, tools: model.tools(for: scope))
+                Spacer()
+            }
+
+            ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
                         if sources.isEmpty {
                             Text(tr("No {1} in other projects or in global.", kind.lowercasedPlural))
@@ -74,21 +79,23 @@ struct ImportSheet: View {
                             VStack(alignment: .leading, spacing: 4) {
                                 SectionTitle(text: model.title(for: source.scope))
                                 ForEach(source.items) { item in
-                                    Toggle(isOn: binding(item.id)) {
-                                        HStack(spacing: 6) {
-                                            Text(item.name).fontWeight(.medium)
-                                            ReaderBadges(readers: item.readers, size: 12)
-                                            if let summary = item.summary {
-                                                Text(summary)
-                                                    .foregroundStyle(.secondary)
-                                                    .lineLimit(1)
+                                    HStack(spacing: 8) {
+                                        Toggle(isOn: binding(item.id)) {
+                                            HStack(spacing: 6) {
+                                                Text(item.name).fontWeight(.medium)
+                                                    .fixedSize()
+                                                ReaderBadges(readers: item.readers, size: 12)
+                                                if let summary = item.summary {
+                                                    Text(summary)
+                                                        .foregroundStyle(.secondary)
+                                                        .lineLimit(1)
+                                                        .truncationMode(.tail)
+                                                }
                                             }
+                                            .font(.callout)
                                         }
-                                        .font(.callout)
-                                    }
-                                    .toggleStyle(.checkbox)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .overlay(alignment: .trailing) {
+                                        .toggleStyle(.checkbox)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
                                         PreviewButton { preview = .item(item, model: model) }
                                     }
                                 }
@@ -100,13 +107,6 @@ struct ImportSheet: View {
                 }
                 .frame(height: 220)
                 .card()
-
-                VStack(alignment: .leading, spacing: 8) {
-                    SectionTitle(text: tr("For tool"))
-                    ToolChooser(selection: $tool, tools: model.tools(for: scope))
-                }
-                .frame(width: 180)
-            }
 
             if !plans.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
@@ -143,7 +143,7 @@ struct ImportSheet: View {
                 Button(tr("Cancel")) { dismiss() }
                     .buttonStyle(.soft(.secondary))
                     .keyboardShortcut(.cancelAction)
-                Button(actionable.count > 1 ? tr("Import ({1})", String(actionable.count)) : "Importa") {
+                Button(actionable.count > 1 ? tr("Import ({1})", String(actionable.count)) : tr("Import")) {
                     model.apply(plans, resolution: resolution)
                     dismiss()
                 }

@@ -46,7 +46,10 @@ public enum Catalog {
              label: "built-in"),
         rule(.cursor, .global, .agent, "~/.cursor/agents", .markdownDirectory),
         rule(.cursor, .global, .command, "~/.cursor/commands", .markdownDirectory),
+        // Shared folder of the `skills` CLI (skills.sh), read natively by Cursor.
+        rule(.cursor, .global, .skill, "~/.agents/skills", .skillsDirectory, target: false, label: "shared"),
         rule(.cursor, .global, .skill, "~/.claude/skills", .skillsDirectory, origin: .compat, target: false),
+        rule(.cursor, .global, .skill, "~/.codex/skills", .skillsDirectory, origin: .compat, target: false),
 
         // MARK: Cursor — project
         rule(.cursor, .project, .mcp, ".cursor/mcp.json", .mcpJSON, key: ["mcpServers"]),
@@ -56,22 +59,23 @@ public enum Catalog {
         rule(.cursor, .project, .skill, ".cursor/skills", .skillsDirectory),
         rule(.cursor, .project, .agent, ".cursor/agents", .markdownDirectory),
         rule(.cursor, .project, .command, ".cursor/commands", .markdownDirectory),
+        rule(.cursor, .project, .skill, ".agents/skills", .skillsDirectory, target: false, label: "shared"),
         rule(.cursor, .project, .skill, ".claude/skills", .skillsDirectory, origin: .compat, target: false),
+        rule(.cursor, .project, .skill, ".codex/skills", .skillsDirectory, origin: .compat, target: false),
         rule(.cursor, .project, .instruction, "CLAUDE.md", .file, origin: .compat, target: false, enabled: false),
 
         // MARK: Codex — global
         rule(.codex, .global, .mcp, "~/.codex/config.toml", .mcpTOML, key: ["mcp_servers"]),
         rule(.codex, .global, .instruction, "~/.codex/AGENTS.md", .file),
-        rule(.codex, .global, .skill, "~/.codex/skills", .skillsDirectory),
-        rule(.codex, .global, .skill, "~/.agents/skills", .skillsDirectory, origin: .compat, target: false,
-             enabled: false),
+        // Codex reads skills from `.agents/skills` (the shared folder); `.codex/skills` is the older location.
+        rule(.codex, .global, .skill, "~/.agents/skills", .skillsDirectory, label: "shared"),
+        rule(.codex, .global, .skill, "~/.codex/skills", .skillsDirectory, target: false, label: "legacy"),
 
         // MARK: Codex — project
         rule(.codex, .project, .instruction, "AGENTS.md", .file),
         rule(.codex, .project, .mcp, ".codex/config.toml", .mcpTOML, key: ["mcp_servers"]),
-        rule(.codex, .project, .skill, ".codex/skills", .skillsDirectory),
-        rule(.codex, .project, .skill, ".agents/skills", .skillsDirectory, origin: .compat, target: false,
-             enabled: false),
+        rule(.codex, .project, .skill, ".agents/skills", .skillsDirectory, label: "shared"),
+        rule(.codex, .project, .skill, ".codex/skills", .skillsDirectory, target: false, label: "legacy"),
 
         // MARK: Claude Desktop — global only
         rule(.claudeDesktop, .global, .mcp, "~/Library/Application Support/Claude/claude_desktop_config.json",

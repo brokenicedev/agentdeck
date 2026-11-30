@@ -107,7 +107,9 @@ public struct BackupService: Sendable {
         for entry in manifest.entries {
             let original = URL(fileURLWithPath: entry.original)
             let copy = record.folder.appending(path: entry.relative)
-            guard fm.fileExists(atPath: copy.path) else { continue }
+            // A saved relative symlink may not resolve inside the backup folder: it's still restorable.
+            let isLink = (try? fm.destinationOfSymbolicLink(atPath: copy.path)) != nil
+            guard fm.fileExists(atPath: copy.path) || isLink else { continue }
             if fm.fileExists(atPath: original.path) || (try? fm.destinationOfSymbolicLink(atPath: original.path)) != nil {
                 try safety.backup(original)
                 try fm.removeItem(at: original)

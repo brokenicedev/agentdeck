@@ -93,6 +93,7 @@ struct RootView: View {
             case .library(let kind): LibraryPage(kind: kind).id(kind)
             case .memory: MemoryPage()
             case .marketplace: if model.marketplaceEnabled { MarketplacePage() } else { OverviewPage() }
+            case .skillsCLI: SkillsCLIPage()
             case .tools: ToolsPage()
             case .reads: ReadsPage()
             }
@@ -213,6 +214,10 @@ struct SidebarView: View {
                         count: model.memoryFolders.reduce(0) { $0 + $1.entries.count })
                     if model.marketplaceEnabled {
                         row(.marketplace, tr("Marketplace"), "shippingbox.fill", Color(hex: 0xF97316))
+                    }
+                    if model.showsSkillsCLI {
+                        row(.skillsCLI, tr("Skills CLI"), "shippingbox.circle.fill", SkillsCLIPage.color,
+                            count: model.agentsSkillCount)
                     }
                     row(.tools, tr("Tools"), "wrench.and.screwdriver.fill", Color(hex: 0x64748B), count: model.installed.count)
                     row(.reads, tr("Scan paths"), "folder.badge.gearshape", Color(hex: 0x06B6D4))

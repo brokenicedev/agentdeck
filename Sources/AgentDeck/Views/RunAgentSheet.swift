@@ -206,17 +206,9 @@ struct RunAgentSheet: View {
 
     private func run() {
         guard let command else { return }
-        do {
-            let script = try AgentLauncher.scriptFile(command: command, title: item.name)
-            if let terminal = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Terminal") {
-                NSWorkspace.shared.open([script], withApplicationAt: terminal, configuration: NSWorkspace.OpenConfiguration())
-            } else {
-                NSWorkspace.shared.open(script)
-            }
+        if model.runInTerminal(command, title: item.name) {
             model.showToast(tr("{1} started in Terminal", item.name))
             dismiss()
-        } catch {
-            model.showToast(tr("Error: {1}", error.localizedDescription), isError: true)
         }
     }
 }

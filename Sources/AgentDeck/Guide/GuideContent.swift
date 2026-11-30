@@ -4,7 +4,7 @@ import SwiftUI
 /// Help topics. Every page of the app has one, opened by the "?" button.
 enum GuideTopic: String, CaseIterable, Identifiable {
     case start, concepts, kinds, agentsExample, overview, projects, projectPage, global, library, item, copy, importing
-    case creating, marketplace, memory, tools, reset, reads, backup, appearance, menuBar, shortcuts, faq
+    case creating, marketplace, skillsCLI, memory, tools, reset, reads, backup, appearance, menuBar, shortcuts, faq
 
     var id: String { rawValue }
 }

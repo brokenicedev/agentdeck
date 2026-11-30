@@ -10,6 +10,7 @@ enum SidebarItem: Hashable {
     case library(ItemKind)
     case memory
     case marketplace
+    case skillsCLI
     case tools
     case reads
 }
@@ -128,6 +129,10 @@ final class AppModel {
     private(set) var memoryFolders: [MemoryFolder] = []
     private(set) var backupRecords: [BackupRecord] = []
 
+    // MARK: Skills CLI (.agents)
+    private(set) var skillsCLI: SkillsCLI.Installation?
+    private(set) var agentsInventories: [Scope: [SkillsCLI.Entry]] = [:]
+
     init() {
         let support = StateStore.applicationSupportDirectory()
         store = StateStore(url: support.appending(path: "state.json"))
@@ -233,6 +238,8 @@ final class AppModel {
     func rescanAll() {
         lastFullScan = Date()
         refreshInstalledTools()
+        // Links first, so the scan already sees them.
+        syncAgentsLinks()
         rescan(.global)
         for project in state.projects {
             rescan(project.scope)
@@ -575,6 +582,104 @@ final class AppModel {
     /// Whether an item with this kind and name already exists somewhere (shown as "Installed").
     func isInstalled(kind: ItemKind, name: String) -> Bool {
         allItems.contains { $0.kind == kind && $0.name.caseInsensitiveCompare(name) == .orderedSame }
+    }
+
+    // MARK: - Skills CLI and the shared .agents folder
+
+    /// Scopes with a shared `.agents/skills` folder or a `skills` lock file.
+    var agentsScopes: [Scope] {
+        allScopes.filter { agentsInventories[$0] != nil }
+    }
+
+    /// The Skills CLI section is shown when the CLI was used on this Mac or a shared folder exists.
+    var showsSkillsCLI: Bool {
+        skillsCLI != nil || !agentsScopes.isEmpty
+    }
+
+    var agentsSkillCount: Int {
+        agentsInventories.values.reduce(0) { $0 + $1.count }
+    }
+
+    func claudeReadsAgents(_ scope: Scope) -> Bool {
+        state.claudeReadsAgents[scope.id] ?? false
+    }
+
+    /// Turns on/off Claude Code reading the shared folder of `scope`: on links every skill into
+    /// `.claude/skills` (and keeps the links in sync at every refresh), off removes only those links.
+    func setClaudeReadsAgents(_ scope: Scope, _ enabled: Bool) {
+        let source = SkillsCLI.skillsFolder(for: scope, home: home)
+        let destination = SkillsCLI.claudeFolder(for: scope, home: home)
+        state.claudeReadsAgents[scope.id] = enabled ? true : nil
+        save()
+        do {
+            if enabled {
+                let result = try AgentsLinker.sync(source: source, destination: destination)
+                var message = trCount(result.created.count, one: "Claude Code now sees 1 skill from .agents",
+                                      other: "Claude Code now sees {1} skills from .agents")
+                if !result.conflicts.isEmpty {
+                    message += " " + tr("· skipped (same name already in .claude/skills): {1}",
+                                        result.conflicts.joined(separator: ", "))
+                }
+                showToast(message)
+            } else {
+                var session = backups.startSession(label: tr("Claude Code stops reading .agents · {1}", title(for: scope)))
+                let removed = try AgentsLinker.unlinkAll(source: source, destination: destination, session: &session)
+                showToast(trCount(removed.count, one: "Removed 1 link. Backup in Settings › Backups.",
+                                  other: "Removed {1} links. Backup in Settings › Backups."))
+            }
+        } catch {
+            showToast(tr("Error: {1}", error.localizedDescription), isError: true)
+        }
+        rescanAll()
+    }
+
+    /// Finds the CLI, keeps Claude Code's links up to date where turned on, and lists the shared skills.
+    private func syncAgentsLinks() {
+        skillsCLI = SkillsCLI.installation(home: home)
+        var created = 0
+        for scope in allScopes where claudeReadsAgents(scope) {
+            let source = SkillsCLI.skillsFolder(for: scope, home: home)
+            guard FileManager.default.fileExists(atPath: source.path) else { continue }
+            let result = try? AgentsLinker.sync(source: source, destination: SkillsCLI.claudeFolder(for: scope, home: home))
+            created += result?.created.count ?? 0
+        }
+        var inventories: [Scope: [SkillsCLI.Entry]] = [:]
+        for scope in allScopes where SkillsCLI.isUsed(in: scope, home: home) {
+            inventories[scope] = SkillsCLI.inventory(scope: scope, home: home)
+        }
+        agentsInventories = inventories
+        if created > 0 {
+            showToast(trCount(created, one: "Linked 1 new .agents skill for Claude Code",
+                              other: "Linked {1} new .agents skills for Claude Code"))
+        }
+    }
+
+    /// The installed item matching a skill of the shared folder (to open its detail page).
+    func item(for entry: SkillsCLI.Entry) -> ConfigItem? {
+        allItems.first { $0.kind == .skill && $0.fileURL.standardizedFileURL == entry.url.standardizedFileURL }
+    }
+
+    /// Runs a command in a new Terminal window (the shell stays open afterwards).
+    func runInTerminal(_ command: String, title: String) -> Bool {
+        do {
+            let script = try AgentLauncher.scriptFile(command: command, title: title)
+            if let terminal = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Terminal") {
+                NSWorkspace.shared.open([script], withApplicationAt: terminal, configuration: NSWorkspace.OpenConfiguration())
+            } else {
+                NSWorkspace.shared.open(script)
+            }
+            return true
+        } catch {
+            showToast(tr("Error: {1}", error.localizedDescription), isError: true)
+            return false
+        }
+    }
+
+    func runSkillsCLI(_ action: SkillsCLI.Action, scope: Scope) {
+        let command = SkillsCLI.command(action, scope: scope, installation: skillsCLI)
+        if runInTerminal(command, title: "skills") {
+            showToast(tr("Opened in Terminal. Refresh when it's done."))
+        }
     }
 
     // MARK: - Misc

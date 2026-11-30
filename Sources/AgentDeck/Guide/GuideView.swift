@@ -268,6 +268,7 @@ extension AppModel {
         case .library(let kind): return kind == .agent ? .agentsExample : .library
         case .memory: return .memory
         case .marketplace: return .marketplace
+        case .skillsCLI: return .skillsCLI
         case .tools: return .tools
         case .reads: return .reads
         }
