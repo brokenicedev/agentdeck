@@ -40,9 +40,12 @@ func render(size: Int) -> Data {
         shadow.set()
         color(card.0).setFill()
         path.fill()
+        path.lineWidth = max(1, s * 0.008)
+        NSColor.white.withAlphaComponent(0.14).setStroke()
+        path.stroke()
         NSGraphicsContext.restoreGraphicsState()
     }
-    // Light blue accent.
+    // Light blue accent (shared “assistant” marker).
     let dot = NSRect(x: s * 0.62, y: s * 0.62, width: s * 0.16, height: s * 0.16)
     color(0x3BA7FF).setFill()
     NSBezierPath(ovalIn: dot).fill()

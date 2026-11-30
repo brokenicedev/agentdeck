@@ -51,12 +51,18 @@ public enum AgentLauncher {
 
     /// Absolute path of the tool's CLI, searched in the usual install locations.
     public static func executable(for tool: ToolID, home: URL) -> URL? {
+        findExecutable(names: executableNames(for: tool), home: home)
+    }
+
+    /// Absolute path of the first of `names` found in the usual install locations
+    /// (also global npm installs under nvm).
+    public static func findExecutable(names: [String], home: URL) -> URL? {
         let directories = [
             home.appending(path: ".local/bin").path, "/opt/homebrew/bin", "/usr/local/bin",
             home.appending(path: ".claude/local").path, home.appending(path: ".cursor/bin").path,
         ]
         let fm = FileManager.default
-        for name in executableNames(for: tool) {
+        for name in names {
             for directory in directories {
                 let path = "\(directory)/\(name)"
                 if fm.isExecutableFile(atPath: path) { return URL(fileURLWithPath: path) }

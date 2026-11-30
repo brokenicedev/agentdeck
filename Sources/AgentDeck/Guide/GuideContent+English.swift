@@ -69,8 +69,9 @@ extension GuideTopic {
                     .paragraph("A **skill** is a folder with a `SKILL.md` (plus optional scripts, templates, references). Its description tells the assistant **when** it's relevant; the full instructions are loaded **only when needed**, so you can have many skills without filling the context. Use them for procedures and know-how: “how we write release notes”, “how to build a screen with our UI library”."),
                     .table([
                         ("Claude Code", "~/.claude/skills · .claude/skills"),
-                        ("Cursor", "~/.cursor/skills · .cursor/skills (and Claude's, see FAQ)"),
-                        ("Codex", "~/.codex/skills · .codex/skills"),
+                        ("Cursor", "~/.cursor/skills · .cursor/skills · .agents/skills (and Claude's and Codex's, see FAQ)"),
+                        ("Codex", "~/.agents/skills · .agents/skills (older: ~/.codex/skills)"),
+                        ("Shared", "`.agents/skills`: the skills CLI's folder, read by Cursor and Codex. See **Skills CLI**."),
                     ]),
                     .heading("MCP servers"),
                     .paragraph("An **MCP server** gives the assistant new **tools**: a browser, a database, an API, your company's docs. It's either a **local** program the tool starts (command + arguments) or a **remote** service (URL). The assistant calls its tools when the task needs them."),
@@ -361,6 +362,40 @@ extension GuideTopic {
                     .warning("Third-party items: skills can contain scripts and MCP servers run code on your Mac. Check the content before installing."),
                 ]
             )
+        case .skillsCLI:
+            GuideSection(
+                title: "Skills CLI", symbol: "shippingbox.circle.fill", color: Color(hex: 0x10B981),
+                intro: "The `skills` command-line tool (skills.sh, `npx skills add …`) installs skills into a folder shared by several assistants: `.agents/skills` in a project, `~/.agents/skills` globally. This section appears when the CLI was used on this Mac or a shared folder exists.",
+                blocks: [
+                    .heading("Who reads the shared folder"),
+                    .table([
+                        ("Cursor", "Always: `.agents/skills` is one of its own folders. (Cursor's command line doesn't load `~/.agents/skills` yet, a known bug.)"),
+                        ("Codex", "Always: it's where Codex looks for skills."),
+                        ("Claude Code", "Only where you turn on **Claude Code reads it**."),
+                    ]),
+                    .heading("Making Claude Code read it"),
+                    .steps([
+                        "Open **Skills CLI**. Each shared folder (global and per project) has its own section.",
+                        "Turn on **Claude Code reads it**: AgentDeck adds a link for each skill in `.claude/skills` (the same thing the CLI does when you pick Claude Code).",
+                        "At every refresh AgentDeck links new skills and removes links of skills that are gone.",
+                        "Turn it off to remove the links: only links pointing into `.agents/skills` are removed (with backup); the skills stay where they are.",
+                    ]),
+                    .bullets([
+                        "Links are relative (`../../.agents/skills/name`), so a project's links still work if you move it or commit them.",
+                        "If `.claude/skills` already has a real skill with the same name, AgentDeck leaves it alone and marks it “name taken”.",
+                        "Cursor also reads `.claude/skills` for compatibility, so with links on it may see the same skill twice.",
+                    ]),
+                    .heading("Skills and their origin"),
+                    .bullets([
+                        "**owner/repo** badge: installed by the CLI (recorded in its lock file, `~/.agents/.skill-lock.json` or the project's `skills-lock.json`). Hover it for the source, commit and date.",
+                        "**added by hand**: in the folder but not in the lock file; the CLI can't update it.",
+                        "The eye previews and edits SKILL.md; the `…` menu opens details, shows the folder in Finder, or removes the skill with the CLI.",
+                    ]),
+                    .heading("Running the CLI"),
+                    .paragraph("**Install Skills…**, **Check for Updates**, **Update All** and **Remove with the CLI…** open Terminal with the `skills` command (through `npx` if it isn't installed globally), so you can answer its questions. Refresh AgentDeck (⌘R) when it's done. AgentDeck itself doesn't use the network for this."),
+                    .warning("Third-party skills can contain scripts: check what you install."),
+                ]
+            )
         case .memory:
             GuideSection(
                 title: "Memory", symbol: "brain.head.profile", color: Color(hex: 0xEC4899),
@@ -436,10 +471,10 @@ extension GuideTopic {
                     .table([
                         ("Claude Code · global", "~/.claude.json (MCP), ~/.claude/skills, agents, commands, rules, CLAUDE.md"),
                         ("Claude Code · project", ".mcp.json, .claude/skills, agents, commands, rules, CLAUDE.md, CLAUDE.local.md"),
-                        ("Cursor · global", "~/.cursor/mcp.json, ~/.cursor/skills, agents, commands (+ ~/.claude/skills, compatibility)"),
-                        ("Cursor · project", ".cursor/mcp.json, .cursor/rules, skills, agents, commands, AGENTS.md (+ .claude/skills)"),
-                        ("Codex · global", "~/.codex/config.toml (MCP), ~/.codex/skills, ~/.codex/AGENTS.md"),
-                        ("Codex · project", ".codex/config.toml, .codex/skills, AGENTS.md"),
+                        ("Cursor · global", "~/.cursor/mcp.json, ~/.cursor/skills, ~/.agents/skills, agents, commands (+ ~/.claude/skills, ~/.codex/skills, compatibility)"),
+                        ("Cursor · project", ".cursor/mcp.json, .cursor/rules, skills, agents, commands, .agents/skills, AGENTS.md (+ .claude/skills, .codex/skills)"),
+                        ("Codex · global", "~/.codex/config.toml (MCP), ~/.agents/skills, ~/.codex/skills (legacy), ~/.codex/AGENTS.md"),
+                        ("Codex · project", ".codex/config.toml, .agents/skills, .codex/skills (legacy), AGENTS.md"),
                         ("Claude Desktop", "~/Library/Application Support/Claude/claude_desktop_config.json"),
                     ]),
                     .warning("Scan paths tell AgentDeck what to look for: they don't change the tools' configuration. To change what Cursor actually reads, use its own setting (see FAQ)."),
@@ -526,7 +561,7 @@ extension GuideTopic {
                 intro: "Common questions.",
                 blocks: [
                     .heading("Why does Cursor see Claude Code's skills?"),
-                    .paragraph("Cursor has a fixed list of folders it reads skills from: `.cursor/skills`, `.claude/skills`, `.claude/plugins`, `.codex/skills`, `.agents/skills` and others. Other tools' folders depend on a single Cursor setting, on by default: **Cursor Settings › Third-Party Imports › Include Third-Party Plugins, Skills, and Other Configs**. Turning it off makes Cursor stop reading them (and stop importing Claude Code hooks and other configs too)."),
+                    .paragraph("Cursor has a fixed list of folders it reads skills from. Its own are `.cursor/skills` and `.agents/skills` (also in your home folder); then, for compatibility, `.claude/skills`, `.claude/plugins`, `.codex/skills` and others. Other tools' folders depend on a single Cursor setting, on by default: **Cursor Settings › Third-Party Imports › Include Third-Party Plugins, Skills, and Other Configs**. Turning it off makes Cursor stop reading them (and stop importing Claude Code hooks and other configs too)."),
                     .heading("How do I share a skill between Claude Code and Cursor without duplicating it?"),
                     .paragraph("Put it in Claude's folder (`~/.claude/skills` or the project's `.claude/skills`): with Third-Party Imports on, Cursor reads it too. In AgentDeck its row shows both tools, Cursor marked “compat.”. Copying it to `.cursor/skills` as well would create a second copy to keep in sync."),
                     .heading("What's the difference between rules, instructions and skills?"),

@@ -8,6 +8,9 @@ public struct AppState: Codable, Sendable, Equatable {
     public var ruleOverrides: [String: Bool] = [:]
     /// GitHub repositories the skill marketplace reads from.
     public var skillSources: [GitHubRef] = SkillCatalog.defaultSources
+    /// Scopes (by `Scope.id`) where Claude Code also reads the shared `.agents/skills` folder,
+    /// through links kept in sync by AgentDeck.
+    public var claudeReadsAgents: [String: Bool] = [:]
 
     public init() {}
 
@@ -17,6 +20,7 @@ public struct AppState: Codable, Sendable, Equatable {
         customRules = try container.decodeIfPresent([ReadRule].self, forKey: .customRules) ?? []
         ruleOverrides = try container.decodeIfPresent([String: Bool].self, forKey: .ruleOverrides) ?? [:]
         skillSources = try container.decodeIfPresent([GitHubRef].self, forKey: .skillSources) ?? SkillCatalog.defaultSources
+        claudeReadsAgents = try container.decodeIfPresent([String: Bool].self, forKey: .claudeReadsAgents) ?? [:]
     }
 }
 
