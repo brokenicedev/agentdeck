@@ -64,7 +64,7 @@ Menu bar, Shortcuts and FAQ. It follows the interface language.
 ### Marketplace and network
 
 The marketplace uses the network only while its page is open (no background requests). It can be turned off in
-Settings › General. The only other network use is the update check (Sparkle, `decksuite.brokenice.it`), which can
+Settings › General. The only other network use is the update check (Sparkle, GitHub Releases of `brokenicedev/agentdeck`), which can
 also be turned off in Settings › General › Updates.
 
 - **MCP servers**: `registry.modelcontextprotocol.io` (no account needed).
@@ -133,29 +133,34 @@ English text is the key in code; other languages are dictionaries.
 
 ## Releasing
 
-Updates are distributed with **Sparkle** from `https://decksuite.brokenice.it/agentdeck/`:
-the app reads `appcast.xml` there (`SUFeedURL` in `Resources/Info.plist`) and downloads
-`downloads/AgentDeck-<version>.dmg`, checking its EdDSA signature against `SUPublicEDKey`.
+Updates are distributed with **Sparkle** through **GitHub Releases** of `brokenicedev/agentdeck` (public repository):
+the app reads `https://github.com/brokenicedev/agentdeck/releases/latest/download/appcast.xml` (`SUFeedURL` in
+`Resources/Info.plist`), i.e. the `appcast.xml` attached to the latest published release, and downloads the DMG
+attached to the release it points to, checking its EdDSA signature against `SUPublicEDKey`. The source of the
+appcast is `appcast.xml` at the root of the repository and keeps every version.
 
 To release a version:
 
-1. Bump **Version** (`MARKETING_VERSION`) and **Build** (`CURRENT_PROJECT_VERSION`, always higher) in the target.
+1. Bump **Version** (`MARKETING_VERSION`) and **Build** (`CURRENT_PROJECT_VERSION`, always higher) in the target,
+   commit and push.
 2. In Xcode: **Product › Archive**, then in the Organizer **Distribute App › Direct Distribution**. Xcode signs it with
    Developer ID and notarizes it; when it's done, **Export** the app (e.g. to the Desktop).
 3. Run `scripts/release-dmg.sh --app <exported AgentDeck.app> --notes "What changed"`. It checks that the app is
-   notarized and matches the project's version, creates `dist/AgentDeck-<version>.dmg`, signs it for Sparkle,
-   copies it to `website/downloads/` and adds the version to `website/appcast.xml`.
+   notarized and matches the project's version, creates `dist/AgentDeck-<version>.dmg`, signs it for Sparkle, adds
+   the version to `appcast.xml` (download URL `…/releases/download/v<version>/AgentDeck-<version>.dmg`) and creates
+   the GitHub Release `v<version>` on the current commit with the DMG and `appcast.xml` attached. If the release
+   already exists it replaces its assets.
 
    Without `--app` the script does steps 2–3 by itself (archive, Developer ID export, notarization with
    `notarytool`), which needs the notary credentials below.
-4. Upload `website/appcast.xml` and `website/downloads/AgentDeck-<version>.dmg` to the `agentdeck/` folder on
-   decksuite.brokenice.it (the DMG first, then the appcast).
-5. Commit `website/appcast.xml`.
+4. Commit `appcast.xml`.
 
-Options: `--skip-notarize` (local tests), `--skip-sparkle` (DMG only), `--skip-build`; see `--help`.
+Options: `--draft` (release as a draft: apps don't see it until you publish it), `--skip-publish` (DMG and appcast
+only), `--skip-notarize` (local tests), `--skip-sparkle` (DMG only), `--skip-build`; see `--help`.
 
 The release Mac needs:
 - `brew install create-dmg`;
+- `gh` logged in (`gh auth login`) with push access to `brokenicedev/agentdeck`;
 - Xcode signed in to the Brokenice team with access to a Developer ID Application certificate;
 - only without `--app`, notary credentials: `xcrun notarytool store-credentials agentdeck-notary --apple-id … --team-id 9V7GQ329MP
   --password <app-specific password>` and then `export NOTARY_KEYCHAIN_PROFILE=agentdeck-notary`

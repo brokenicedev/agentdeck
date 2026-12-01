@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # Archive AgentDeck, export it signed with Developer ID, notarize it, create a DMG,
-# sign it for Sparkle and add the release to website/appcast.xml.
+# sign it for Sparkle, add the release to appcast.xml and publish a GitHub Release
+# (tag v<version>) with the DMG and appcast.xml attached.
+#
+# The app reads its feed from https://github.com/<repo>/releases/latest/download/appcast.xml
+# (SUFeedURL in Resources/Info.plist), so the newest published release is always the feed.
 #
 # Prerequisites:
 #   brew install create-dmg
@@ -9,6 +13,7 @@
 #   Notary credentials — either NOTARY_KEYCHAIN_PROFILE or NOTARY_APPLE_ID / NOTARY_TEAM_ID / NOTARY_PASSWORD
 #     xcrun notarytool store-credentials agentdeck-notary --apple-id … --team-id … --password <app-specific>
 #     export NOTARY_KEYCHAIN_PROFILE=agentdeck-notary
+#   gh (GitHub CLI) logged in with push access to the repository; HEAD pushed to origin
 #   Sparkle EdDSA private key: Keychain account "agentdeck", or the file secrets/sparkle/ed25519-priv.key
 #     (gitignored; the public key is SUPublicEDKey in Resources/Info.plist)
 #
@@ -23,16 +28,15 @@
 #   ./scripts/release-dmg.sh --notes "What changed in this version"
 #   ./scripts/release-dmg.sh --skip-build      # dist/AgentDeck.app already exported
 #   ./scripts/release-dmg.sh --skip-notarize   # local testing only
-#   ./scripts/release-dmg.sh --skip-sparkle    # DMG only, appcast untouched
+#   ./scripts/release-dmg.sh --skip-sparkle    # DMG only, appcast untouched, nothing published
+#   ./scripts/release-dmg.sh --skip-publish    # DMG + appcast, no GitHub Release
+#   ./scripts/release-dmg.sh --draft           # GitHub Release as a draft (not served to the apps)
 #
 # Outputs:
 #   dist/AgentDeck.app
 #   dist/AgentDeck-<version>.dmg
-#   website/downloads/AgentDeck-<version>.dmg   (copy for upload)
-#   website/appcast.xml                         (new or updated <item> for the version)
-#
-# Deploy: upload website/appcast.xml and website/downloads/AgentDeck-<version>.dmg to
-#   https://decksuite.brokenice.it/agentdeck/
+#   appcast.xml                                 (new or updated <item> for the version — commit it)
+#   GitHub Release v<version>                   (assets: AgentDeck-<version>.dmg, appcast.xml)
 
 set -euo pipefail
 
@@ -46,16 +50,16 @@ EXPORT_PATH="$BUILD_DIR/export"
 DIST_DIR="$ROOT/dist"
 APP_PATH="$DIST_DIR/$APP_NAME.app"
 
-SITE_URL="https://decksuite.brokenice.it/agentdeck"
-WEBSITE_DIR="$ROOT/website"
-APPCAST_PATH="$WEBSITE_DIR/appcast.xml"
-DOWNLOADS_DIR="$WEBSITE_DIR/downloads"
+GITHUB_REPO="${GITHUB_REPO:-brokenicedev/agentdeck}"
+APPCAST_PATH="$ROOT/appcast.xml"
 SPARKLE_ACCOUNT="${SPARKLE_ACCOUNT:-agentdeck}"
 SPARKLE_KEY_FILE="${SPARKLE_KEY_FILE:-$ROOT/secrets/sparkle/ed25519-priv.key}"
 
 SKIP_BUILD=0
 SKIP_NOTARIZE=0
 SKIP_SPARKLE=0
+SKIP_PUBLISH=0
+DRAFT=0
 NOTES="${RELEASE_NOTES:-}"
 SOURCE_APP=""
 
@@ -63,7 +67,9 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --skip-build) SKIP_BUILD=1 ;;
     --skip-notarize) SKIP_NOTARIZE=1 ;;
-    --skip-sparkle) SKIP_SPARKLE=1 ;;
+    --skip-sparkle) SKIP_SPARKLE=1; SKIP_PUBLISH=1 ;;
+    --skip-publish) SKIP_PUBLISH=1 ;;
+    --draft) DRAFT=1 ;;
     --notes)
       shift
       NOTES="${1:?--notes needs a text}"
@@ -73,7 +79,7 @@ while [[ $# -gt 0 ]]; do
       SOURCE_APP="${1:?--app needs the path of the app exported by Xcode}"
       ;;
     -h|--help)
-      sed -n '2,37p' "$0"
+      sed -n '2,41p' "$0"
       exit 0
       ;;
     *) echo "Unknown option: $1" >&2; exit 1 ;;
@@ -91,6 +97,22 @@ if ! command -v create-dmg >/dev/null 2>&1; then
   exit 1
 fi
 
+if [[ "$SKIP_PUBLISH" -eq 0 ]]; then
+  if ! command -v gh >/dev/null 2>&1; then
+    echo "gh not found. Install with: brew install gh, then gh auth login (or use --skip-publish)." >&2
+    exit 1
+  fi
+  if ! gh auth status >/dev/null 2>&1; then
+    echo "gh is not logged in: run gh auth login (or use --skip-publish)." >&2
+    exit 1
+  fi
+  git -C "$ROOT" fetch --quiet origin
+  if [[ -z "$(git -C "$ROOT" branch -r --contains HEAD 2>/dev/null)" ]]; then
+    echo "HEAD is not on origin: push it first, the release tag is created on this commit (or use --skip-publish)." >&2
+    exit 1
+  fi
+fi
+
 build_setting() {
   xcodebuild -showBuildSettings -project "$PROJECT" -scheme "$SCHEME" -configuration Release 2>/dev/null \
     | awk -F' = ' -v key=" $1" '$1 ~ key"$" { print $2; exit }'
@@ -105,6 +127,8 @@ if [[ -z "$VERSION" || -z "$TEAM_ID" ]]; then
 fi
 DMG_NAME="$APP_NAME-${VERSION}.dmg"
 DMG_PATH="$DIST_DIR/$DMG_NAME"
+TAG="v$VERSION"
+DMG_URL="https://github.com/$GITHUB_REPO/releases/download/$TAG/$DMG_NAME"
 
 build_and_export() {
   echo "→ Cleaning build output"
@@ -243,18 +267,18 @@ sign_for_sparkle() {
 update_appcast() {
   local length="$1" signature="$2"
   echo "→ Updating $APPCAST_PATH for $VERSION (build $BUILD)"
-  python3 - "$APPCAST_PATH" "$VERSION" "$BUILD" "$length" "$signature" "$SITE_URL/downloads/$DMG_NAME" "$NOTES" <<'PY_APPCAST'
+  python3 - "$APPCAST_PATH" "$VERSION" "$BUILD" "$length" "$signature" "$DMG_URL" "$NOTES" "$GITHUB_REPO" <<'PY_APPCAST'
 import html, os, re, sys
 from email.utils import formatdate
-path, version, build, length, signature, url, notes = sys.argv[1:8]
+path, version, build, length, signature, url, notes, repo = sys.argv[1:9]
 if os.path.exists(path):
     text = open(path, encoding="utf-8").read()
 else:
-    text = '''<?xml version="1.0" encoding="utf-8"?>
+    text = f'''<?xml version="1.0" encoding="utf-8"?>
 <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" xmlns:dc="http://purl.org/dc/elements/1.1/">
   <channel>
     <title>AgentDeck</title>
-    <link>https://decksuite.brokenice.it/agentdeck/</link>
+    <link>https://github.com/{repo}/releases</link>
     <description>AgentDeck updates</description>
     <language>en</language>
   </channel>
@@ -284,6 +308,20 @@ else:
     text = text[:anchor.start() + 1] + item + text[anchor.start() + 1:]
 open(path, "w", encoding="utf-8").write(text)
 PY_APPCAST
+}
+
+publish_github_release() {
+  local commit
+  commit="$(git -C "$ROOT" rev-parse HEAD)"
+  if gh release view "$TAG" --repo "$GITHUB_REPO" >/dev/null 2>&1; then
+    echo "→ GitHub Release $TAG exists: replacing its assets"
+    gh release upload "$TAG" "$DMG_PATH" "$APPCAST_PATH" --repo "$GITHUB_REPO" --clobber
+  else
+    echo "→ Creating GitHub Release $TAG on $GITHUB_REPO"
+    local flags=(--repo "$GITHUB_REPO" --target "$commit" --title "$APP_NAME $VERSION" --notes "$NOTES")
+    if [[ "$DRAFT" -eq 1 ]]; then flags+=(--draft); else flags+=(--latest); fi
+    gh release create "$TAG" "$DMG_PATH" "$APPCAST_PATH" "${flags[@]}"
+  fi
 }
 
 use_exported_app() {
@@ -344,9 +382,11 @@ if [[ "$SKIP_SPARKLE" -eq 0 ]]; then
     echo "Could not parse sign_update output: $SIGN_OUTPUT" >&2
     exit 1
   fi
-  mkdir -p "$DOWNLOADS_DIR"
-  cp -f "$DMG_PATH" "$DOWNLOADS_DIR/$DMG_NAME"
   update_appcast "$LENGTH" "$SIGNATURE"
+fi
+
+if [[ "$SKIP_PUBLISH" -eq 0 ]]; then
+  publish_github_release
 fi
 
 echo
@@ -354,9 +394,11 @@ echo "Done."
 echo "  App: $APP_PATH"
 echo "  DMG: $DMG_PATH"
 if [[ "$SKIP_SPARKLE" -eq 0 ]]; then
-  echo
-  echo "Upload to $SITE_URL/ :"
-  echo "  website/appcast.xml             → $SITE_URL/appcast.xml"
-  echo "  website/downloads/$DMG_NAME → $SITE_URL/downloads/$DMG_NAME"
-  echo "Then commit website/appcast.xml (the DMG in website/downloads/ is gitignored)."
+  echo "  Appcast: $APPCAST_PATH (commit it)"
+fi
+if [[ "$SKIP_PUBLISH" -eq 0 ]]; then
+  echo "  Release: https://github.com/$GITHUB_REPO/releases/tag/$TAG"
+  if [[ "$DRAFT" -eq 1 ]]; then
+    echo "  It's a draft: publish it on GitHub to serve the update to the apps."
+  fi
 fi
