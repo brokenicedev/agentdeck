@@ -572,7 +572,7 @@ extension GuideTopic {
                     .heading("Why can't I add a remote MCP server to Claude Desktop?"),
                     .paragraph("Claude Desktop's configuration file only accepts local servers (a command to run). Remote servers are added as connectors from the Claude app's settings."),
                     .heading("Does AgentDeck send my data anywhere?"),
-                    .paragraph("No. Everything is read and written on your Mac. The only network requests are the marketplace's (listing GitHub sources and searching the MCP registry), only while its page is open, and the update check (decksuite.brokenice.it), which you can turn off in Settings › General. Tokens stay in the Keychain."),
+                    .paragraph("No. Everything is read and written on your Mac. The only network requests are the marketplace's (listing GitHub sources and searching the MCP registry), only while its page is open, and the update check (GitHub Releases of the AgentDeck repository), which you can turn off in Settings › General. Tokens stay in the Keychain."),
                     .heading("Why is an item marked “built-in”?"),
                     .paragraph("It ships with the tool (e.g. Cursor's skills in `~/.cursor/skills-cursor`): it can be read but not edited, included in a reset or deleted."),
                     .heading("I deleted something by mistake"),
