@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
-# Builds AgentDeck and creates dist/AgentDeck.app (ad-hoc signature, for local use).
+# Builds AgentDeck from AgentDeck.xcodeproj and copies it to dist/AgentDeck.app
+# (ad-hoc signature, for local use). For a signed and notarized DMG use scripts/release-dmg.sh.
 # Usage: scripts/build-app.sh [release|debug]
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-CONFIG="${1:-release}"
-APP="dist/AgentDeck.app"
+case "${1:-release}" in
+  release) CONFIG=Release ;;
+  debug) CONFIG=Debug ;;
+  *) echo "Usage: $0 [release|debug]" >&2; exit 1 ;;
+esac
 
 if [ ! -f Resources/AppIcon.icns ]; then
   swift scripts/make-icon.swift . >/dev/null
@@ -13,14 +17,16 @@ if [ ! -f Resources/AppIcon.icns ]; then
   rm -rf Resources/AppIcon.iconset
 fi
 
-swift build -c "$CONFIG"
-BIN_DIR="$(swift build -c "$CONFIG" --show-bin-path)"
+DERIVED="build/local"
+xcodebuild build \
+  -project AgentDeck.xcodeproj \
+  -scheme AgentDeck \
+  -configuration "$CONFIG" \
+  -derivedDataPath "$DERIVED" \
+  CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= \
+  -quiet
 
-rm -rf "$APP"
-mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$BIN_DIR/AgentDeck" "$APP/Contents/MacOS/AgentDeck"
-cp Resources/Info.plist "$APP/Contents/Info.plist"
-cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
-
-codesign --force --sign - "$APP" >/dev/null
-echo "Creato $APP"
+mkdir -p dist
+rm -rf dist/AgentDeck.app
+ditto "$DERIVED/Build/Products/$CONFIG/AgentDeck.app" dist/AgentDeck.app
+echo "Created dist/AgentDeck.app"

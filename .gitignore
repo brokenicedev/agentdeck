@@ -33,3 +33,11 @@ Resources/AppIcon.iconset/
 *~
 .#*
 .cursor
+# Xcode / release build output
+build/
+
+# Sparkle private key backup (never commit)
+secrets/
+
+# Release DMGs (uploaded to the site, not committed)
+website/downloads/

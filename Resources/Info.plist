@@ -7,11 +7,11 @@
 	<key>CFBundleDisplayName</key>
 	<string>AgentDeck</string>
 	<key>CFBundleExecutable</key>
-	<string>AgentDeck</string>
+	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIconFile</key>
 	<string>AppIcon</string>
 	<key>CFBundleIdentifier</key>
-	<string>it.brokenice.agentdeck</string>
+	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
@@ -19,9 +19,9 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>0.1.0</string>
+	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
-	<string>1</string>
+	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.developer-tools</string>
 	<key>LSMinimumSystemVersion</key>
@@ -30,5 +30,11 @@
 	<true/>
 	<key>NSHumanReadableCopyright</key>
 	<string>Internal use</string>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>SUFeedURL</key>
+	<string>https://decksuite.brokenice.it/agentdeck/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>FxEHsRMORaiJuw9jtUqzXe20F67U/m26pMXX0IHsozI=</string>
 </dict>
 </plist>
