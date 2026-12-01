@@ -106,9 +106,12 @@ if [[ "$SKIP_PUBLISH" -eq 0 ]]; then
     echo "gh is not logged in: run gh auth login (or use --skip-publish)." >&2
     exit 1
   fi
-  git -C "$ROOT" fetch --quiet origin
-  if [[ -z "$(git -C "$ROOT" branch -r --contains HEAD 2>/dev/null)" ]]; then
-    echo "HEAD is not on origin: push it first, the release tag is created on this commit (or use --skip-publish)." >&2
+  # Ask GitHub (through gh, so no SSH needed) whether HEAD is on the repository's default branch.
+  HEAD_SHA="$(git -C "$ROOT" rev-parse HEAD)"
+  DEFAULT_BRANCH="$(gh repo view "${GITHUB_REPO:-brokenicedev/agentdeck}" --json defaultBranchRef -q .defaultBranchRef.name)"
+  if ! gh api "repos/${GITHUB_REPO:-brokenicedev/agentdeck}/compare/$DEFAULT_BRANCH...$HEAD_SHA" -q .status 2>/dev/null \
+      | grep -qE '^(identical|behind)$'; then
+    echo "HEAD ($HEAD_SHA) is not on GitHub's $DEFAULT_BRANCH: push it first, the release tag is created on this commit (or use --skip-publish)." >&2
     exit 1
   fi
 fi
@@ -362,6 +365,13 @@ elif [[ "$SKIP_BUILD" -eq 0 ]]; then
 elif [[ ! -d "$APP_PATH" ]]; then
   echo "Expected $APP_PATH — run without --skip-build." >&2
   exit 1
+else
+  DIST_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP_PATH/Contents/Info.plist")"
+  DIST_BUILD="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP_PATH/Contents/Info.plist")"
+  if [[ "$DIST_VERSION" != "$VERSION" || "$DIST_BUILD" != "$BUILD" ]]; then
+    echo "$APP_PATH is $DIST_VERSION ($DIST_BUILD) but the project is $VERSION ($BUILD): export it again." >&2
+    exit 1
+  fi
 fi
 
 if [[ "$SKIP_NOTARIZE" -eq 0 ]]; then
