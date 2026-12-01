@@ -1,0 +1,362 @@
+#!/usr/bin/env bash
+# Archive AgentDeck, export it signed with Developer ID, notarize it, create a DMG,
+# sign it for Sparkle and add the release to website/appcast.xml.
+#
+# Prerequisites:
+#   brew install create-dmg
+#   Xcode signed in (Settings › Accounts) to the team in DEVELOPMENT_TEAM, with access to
+#     a Developer ID Application certificate (cloud-managed or in the Keychain)
+#   Notary credentials — either NOTARY_KEYCHAIN_PROFILE or NOTARY_APPLE_ID / NOTARY_TEAM_ID / NOTARY_PASSWORD
+#     xcrun notarytool store-credentials agentdeck-notary --apple-id … --team-id … --password <app-specific>
+#     export NOTARY_KEYCHAIN_PROFILE=agentdeck-notary
+#   Sparkle EdDSA private key: Keychain account "agentdeck", or the file secrets/sparkle/ed25519-priv.key
+#     (gitignored; the public key is SUPublicEDKey in Resources/Info.plist)
+#
+# Version: MARKETING_VERSION / CURRENT_PROJECT_VERSION in AgentDeck.xcodeproj.
+#
+# Usage:
+#   Usual flow: in Xcode, Product › Archive, then Organizer › Distribute App › Direct Distribution
+#   (signs with Developer ID and notarizes); export the app, then:
+#   ./scripts/release-dmg.sh --app ~/Desktop/AgentDeck/AgentDeck.app --notes "What changed in this version"
+#
+#   Everything from the terminal (needs the notary credentials above):
+#   ./scripts/release-dmg.sh --notes "What changed in this version"
+#   ./scripts/release-dmg.sh --skip-build      # dist/AgentDeck.app already exported
+#   ./scripts/release-dmg.sh --skip-notarize   # local testing only
+#   ./scripts/release-dmg.sh --skip-sparkle    # DMG only, appcast untouched
+#
+# Outputs:
+#   dist/AgentDeck.app
+#   dist/AgentDeck-<version>.dmg
+#   website/downloads/AgentDeck-<version>.dmg   (copy for upload)
+#   website/appcast.xml                         (new or updated <item> for the version)
+#
+# Deploy: upload website/appcast.xml and website/downloads/AgentDeck-<version>.dmg to
+#   https://decksuite.brokenice.it/agentdeck/
+
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+PROJECT="$ROOT/AgentDeck.xcodeproj"
+SCHEME="AgentDeck"
+APP_NAME="AgentDeck"
+BUILD_DIR="$ROOT/build/release"
+ARCHIVE_PATH="$BUILD_DIR/$APP_NAME.xcarchive"
+EXPORT_PATH="$BUILD_DIR/export"
+DIST_DIR="$ROOT/dist"
+APP_PATH="$DIST_DIR/$APP_NAME.app"
+
+SITE_URL="https://decksuite.brokenice.it/agentdeck"
+WEBSITE_DIR="$ROOT/website"
+APPCAST_PATH="$WEBSITE_DIR/appcast.xml"
+DOWNLOADS_DIR="$WEBSITE_DIR/downloads"
+SPARKLE_ACCOUNT="${SPARKLE_ACCOUNT:-agentdeck}"
+SPARKLE_KEY_FILE="${SPARKLE_KEY_FILE:-$ROOT/secrets/sparkle/ed25519-priv.key}"
+
+SKIP_BUILD=0
+SKIP_NOTARIZE=0
+SKIP_SPARKLE=0
+NOTES="${RELEASE_NOTES:-}"
+SOURCE_APP=""
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --skip-build) SKIP_BUILD=1 ;;
+    --skip-notarize) SKIP_NOTARIZE=1 ;;
+    --skip-sparkle) SKIP_SPARKLE=1 ;;
+    --notes)
+      shift
+      NOTES="${1:?--notes needs a text}"
+      ;;
+    --app)
+      shift
+      SOURCE_APP="${1:?--app needs the path of the app exported by Xcode}"
+      ;;
+    -h|--help)
+      sed -n '2,37p' "$0"
+      exit 0
+      ;;
+    *) echo "Unknown option: $1" >&2; exit 1 ;;
+  esac
+  shift
+done
+
+if [[ "$SKIP_SPARKLE" -eq 0 && -z "$NOTES" ]]; then
+  echo "Release notes are required for the appcast: --notes \"…\" (or RELEASE_NOTES=…), or use --skip-sparkle." >&2
+  exit 1
+fi
+
+if ! command -v create-dmg >/dev/null 2>&1; then
+  echo "create-dmg not found. Install with: brew install create-dmg" >&2
+  exit 1
+fi
+
+build_setting() {
+  xcodebuild -showBuildSettings -project "$PROJECT" -scheme "$SCHEME" -configuration Release 2>/dev/null \
+    | awk -F' = ' -v key=" $1" '$1 ~ key"$" { print $2; exit }'
+}
+
+VERSION="$(build_setting MARKETING_VERSION)"
+BUILD="$(build_setting CURRENT_PROJECT_VERSION)"
+TEAM_ID="$(build_setting DEVELOPMENT_TEAM)"
+if [[ -z "$VERSION" || -z "$TEAM_ID" ]]; then
+  echo "Could not read MARKETING_VERSION / DEVELOPMENT_TEAM from $PROJECT." >&2
+  exit 1
+fi
+DMG_NAME="$APP_NAME-${VERSION}.dmg"
+DMG_PATH="$DIST_DIR/$DMG_NAME"
+
+build_and_export() {
+  echo "→ Cleaning build output"
+  rm -rf "$BUILD_DIR"
+  mkdir -p "$BUILD_DIR" "$DIST_DIR"
+
+  echo "→ Archiving Release build"
+  xcodebuild archive \
+    -project "$PROJECT" \
+    -scheme "$SCHEME" \
+    -configuration Release \
+    -destination "generic/platform=macOS" \
+    -archivePath "$ARCHIVE_PATH" \
+    -quiet
+
+  local export_options="$BUILD_DIR/ExportOptions.plist"
+  cat >"$export_options" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>method</key>
+	<string>developer-id</string>
+	<key>teamID</key>
+	<string>${TEAM_ID}</string>
+	<key>signingStyle</key>
+	<string>automatic</string>
+</dict>
+</plist>
+EOF
+
+  echo "→ Exporting Developer ID signed app (team $TEAM_ID)"
+  xcodebuild -exportArchive \
+    -archivePath "$ARCHIVE_PATH" \
+    -exportPath "$EXPORT_PATH" \
+    -exportOptionsPlist "$export_options" \
+    -allowProvisioningUpdates
+
+  if [[ ! -d "$EXPORT_PATH/$APP_NAME.app" ]]; then
+    echo "Expected app not found at $EXPORT_PATH/$APP_NAME.app" >&2
+    exit 1
+  fi
+  rm -rf "$APP_PATH"
+  ditto "$EXPORT_PATH/$APP_NAME.app" "$APP_PATH"
+}
+
+notarize_app() {
+  local zip_path="$BUILD_DIR/$APP_NAME-${VERSION}.zip"
+  echo "→ Creating zip for notarization"
+  ditto -c -k --keepParent "$APP_PATH" "$zip_path"
+
+  echo "→ Submitting to Apple notary service (this can take a few minutes)"
+  if [[ -n "${NOTARY_KEYCHAIN_PROFILE:-}" ]]; then
+    xcrun notarytool submit "$zip_path" --keychain-profile "$NOTARY_KEYCHAIN_PROFILE" --wait
+  else
+    : "${NOTARY_APPLE_ID:?Set NOTARY_APPLE_ID or NOTARY_KEYCHAIN_PROFILE}"
+    : "${NOTARY_TEAM_ID:?Set NOTARY_TEAM_ID or NOTARY_KEYCHAIN_PROFILE}"
+    : "${NOTARY_PASSWORD:?Set NOTARY_PASSWORD (app-specific password) or NOTARY_KEYCHAIN_PROFILE}"
+    xcrun notarytool submit "$zip_path" \
+      --apple-id "$NOTARY_APPLE_ID" \
+      --team-id "$NOTARY_TEAM_ID" \
+      --password "$NOTARY_PASSWORD" \
+      --wait
+  fi
+
+  echo "→ Stapling notarization ticket"
+  xcrun stapler staple "$APP_PATH"
+  spctl --assess --type execute --verbose "$APP_PATH"
+}
+
+create_dmg() {
+  echo "→ Creating DMG with create-dmg"
+  mkdir -p "$BUILD_DIR"
+  rm -f "$DMG_PATH" "$DIST_DIR"/rw.*.dmg
+
+  # Pack a folder that holds only the app: create-dmg writes its temporary image next to
+  # the output (dist/), so packing dist/ itself would copy that image into the DMG.
+  local stage_dir="$BUILD_DIR/dmg-stage"
+  rm -rf "$stage_dir"
+  mkdir -p "$stage_dir"
+  ditto "$APP_PATH" "$stage_dir/$APP_NAME.app"
+
+  create-dmg \
+    --volname "$APP_NAME" \
+    --window-pos 200 120 \
+    --window-size 660 420 \
+    --icon-size 110 \
+    --icon "$APP_NAME.app" 170 210 \
+    --hide-extension "$APP_NAME.app" \
+    --app-drop-link 490 210 \
+    "$DMG_PATH" \
+    "$stage_dir/"
+
+  rm -rf "$stage_dir"
+}
+
+find_sign_update() {
+  if [[ -n "${SPARKLE_SIGN_UPDATE:-}" && -x "${SPARKLE_SIGN_UPDATE}" ]]; then
+    echo "$SPARKLE_SIGN_UPDATE"
+    return
+  fi
+  local candidate
+  for candidate in \
+    "$ROOT"/build/*/SourcePackages/artifacts/sparkle/Sparkle/bin/sign_update \
+    "$HOME"/Library/Developer/Xcode/DerivedData/AgentDeck-*/SourcePackages/artifacts/sparkle/Sparkle/bin/sign_update; do
+    if [[ -x "$candidate" ]]; then
+      echo "$candidate"
+      return
+    fi
+  done
+  command -v sign_update 2>/dev/null || true
+}
+
+sign_for_sparkle() {
+  local sign_update
+  sign_update="$(find_sign_update)"
+  if [[ -z "$sign_update" ]]; then
+    echo "sign_update not found. Build the project once in Xcode (resolves Sparkle) or set SPARKLE_SIGN_UPDATE." >&2
+    exit 1
+  fi
+
+  echo "→ Signing DMG for Sparkle" >&2
+  local output
+  if ! output="$("$sign_update" --account "$SPARKLE_ACCOUNT" "$DMG_PATH" 2>&1)"; then
+    if [[ ! -f "$SPARKLE_KEY_FILE" ]]; then
+      echo "$output" >&2
+      echo "No Sparkle key: Keychain account \"$SPARKLE_ACCOUNT\" or $SPARKLE_KEY_FILE" >&2
+      exit 1
+    fi
+    echo "→ Keychain key not found, using $SPARKLE_KEY_FILE" >&2
+    output="$("$sign_update" --ed-key-file "$SPARKLE_KEY_FILE" "$DMG_PATH")"
+  fi
+  echo "$output"
+}
+
+update_appcast() {
+  local length="$1" signature="$2"
+  echo "→ Updating $APPCAST_PATH for $VERSION (build $BUILD)"
+  python3 - "$APPCAST_PATH" "$VERSION" "$BUILD" "$length" "$signature" "$SITE_URL/downloads/$DMG_NAME" "$NOTES" <<'PY_APPCAST'
+import html, os, re, sys
+from email.utils import formatdate
+path, version, build, length, signature, url, notes = sys.argv[1:8]
+if os.path.exists(path):
+    text = open(path, encoding="utf-8").read()
+else:
+    text = '''<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <channel>
+    <title>AgentDeck</title>
+    <link>https://decksuite.brokenice.it/agentdeck/</link>
+    <description>AgentDeck updates</description>
+    <language>en</language>
+  </channel>
+</rss>
+'''
+paragraphs = "".join(f"<p>{html.escape(line)}</p>" for line in notes.splitlines() if line.strip())
+item = f'''    <item>
+      <title>{version}</title>
+      <pubDate>{formatdate(usegmt=True)}</pubDate>
+      <sparkle:version>{build}</sparkle:version>
+      <sparkle:shortVersionString>{version}</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[{paragraphs}]]></description>
+      <enclosure
+        url="{url}"
+        length="{length}"
+        type="application/octet-stream"
+        sparkle:edSignature="{signature}" />
+    </item>
+'''
+# Replace the item for this version if it exists, otherwise add it as the first item.
+existing = re.compile(rf"    <item>\s*<title>{re.escape(version)}</title>.*?</item>\n", re.DOTALL)
+if existing.search(text):
+    text = existing.sub(lambda _: item, text, count=1)
+else:
+    anchor = re.search(r"\n    <item>", text) or re.search(r"\n  </channel>", text)
+    text = text[:anchor.start() + 1] + item + text[anchor.start() + 1:]
+open(path, "w", encoding="utf-8").write(text)
+PY_APPCAST
+}
+
+use_exported_app() {
+  local source="${SOURCE_APP%/}"
+  if [[ ! -d "$source" ]]; then
+    echo "App not found: $source" >&2
+    exit 1
+  fi
+  echo "→ Checking $source"
+  if ! xcrun stapler validate "$source" >/dev/null 2>&1; then
+    echo "$source has no notarization ticket: in Xcode use Distribute App › Direct Distribution and wait for" >&2
+    echo "the notarization to finish before exporting (or run without --app to notarize from here)." >&2
+    exit 1
+  fi
+  spctl --assess --type execute "$source"
+  local app_version app_build
+  app_version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$source/Contents/Info.plist")"
+  app_build="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$source/Contents/Info.plist")"
+  if [[ "$app_version" != "$VERSION" || "$app_build" != "$BUILD" ]]; then
+    echo "The app is $app_version ($app_build) but the project is $VERSION ($BUILD): archive again or fix the version." >&2
+    exit 1
+  fi
+  if [[ "$(cd "$source" && pwd -P)" == "$(cd "$DIST_DIR" 2>/dev/null && pwd -P)/$APP_NAME.app" ]]; then
+    return
+  fi
+  mkdir -p "$DIST_DIR"
+  rm -rf "$APP_PATH"
+  ditto "$source" "$APP_PATH"
+}
+
+echo "$APP_NAME release DMG — version $VERSION (build $BUILD)"
+
+if [[ -n "$SOURCE_APP" ]]; then
+  use_exported_app
+  SKIP_NOTARIZE=1
+elif [[ "$SKIP_BUILD" -eq 0 ]]; then
+  build_and_export
+elif [[ ! -d "$APP_PATH" ]]; then
+  echo "Expected $APP_PATH — run without --skip-build." >&2
+  exit 1
+fi
+
+if [[ "$SKIP_NOTARIZE" -eq 0 ]]; then
+  if xcrun stapler validate "$APP_PATH" >/dev/null 2>&1; then
+    echo "→ $APP_PATH is already notarized (stapled ticket found)"
+  else
+    notarize_app
+  fi
+fi
+
+create_dmg
+
+if [[ "$SKIP_SPARKLE" -eq 0 ]]; then
+  SIGN_OUTPUT="$(sign_for_sparkle)"
+  LENGTH="$(sed -n 's/.*length="\([0-9]*\)".*/\1/p' <<<"$SIGN_OUTPUT" | head -1)"
+  SIGNATURE="$(sed -n 's/.*sparkle:edSignature="\([^"]*\)".*/\1/p' <<<"$SIGN_OUTPUT" | head -1)"
+  if [[ -z "$LENGTH" || -z "$SIGNATURE" ]]; then
+    echo "Could not parse sign_update output: $SIGN_OUTPUT" >&2
+    exit 1
+  fi
+  mkdir -p "$DOWNLOADS_DIR"
+  cp -f "$DMG_PATH" "$DOWNLOADS_DIR/$DMG_NAME"
+  update_appcast "$LENGTH" "$SIGNATURE"
+fi
+
+echo
+echo "Done."
+echo "  App: $APP_PATH"
+echo "  DMG: $DMG_PATH"
+if [[ "$SKIP_SPARKLE" -eq 0 ]]; then
+  echo
+  echo "Upload to $SITE_URL/ :"
+  echo "  website/appcast.xml             → $SITE_URL/appcast.xml"
+  echo "  website/downloads/$DMG_NAME → $SITE_URL/downloads/$DMG_NAME"
+  echo "Then commit website/appcast.xml (the DMG in website/downloads/ is gitignored)."
+fi

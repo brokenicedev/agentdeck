@@ -29,6 +29,7 @@ private struct GeneralSettings: View {
 
     var body: some View {
         @Bindable var model = model
+        @Bindable var updater = AppUpdater.shared
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 SectionCard(tr("General")) {
@@ -53,9 +54,22 @@ private struct GeneralSettings: View {
                     }
                 }
 
+                SectionCard(tr("Updates")) {
+                    CheckRow(title: tr("Check automatically"),
+                             detail: tr("Looks for a new version of AgentDeck once a day and asks before installing it")) {
+                        Toggle("", isOn: $updater.automaticallyChecksForUpdates).toggleStyle(.switch).labelsHidden()
+                    }
+                    Divider().padding(.leading, 18)
+                    CheckRow(title: tr("Version {1}", updater.currentVersion),
+                             detail: tr("Check now for a new version")) {
+                        Button(tr("Check for Updates…")) { updater.checkForUpdates() }
+                            .disabled(!updater.canCheckForUpdates)
+                    }
+                }
+
                 SectionCard(tr("Marketplace")) {
                     CheckRow(title: tr("Marketplace"),
-                             detail: tr("Skills and MCP servers to install. The only feature that uses the network, and only while it's open.")) {
+                             detail: tr("Skills and MCP servers to install. Uses the network only while it's open.")) {
                         Toggle("", isOn: $model.marketplaceEnabled).toggleStyle(.switch).labelsHidden()
                     }
                     if model.marketplaceEnabled {

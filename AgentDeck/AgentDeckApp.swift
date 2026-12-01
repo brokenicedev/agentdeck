@@ -48,6 +48,10 @@ struct AppCommands: Commands {
 
     var body: some Commands {
         let _ = model.language
+        CommandGroup(after: .appInfo) {
+            Button(tr("Check for Updates…")) { AppUpdater.shared.checkForUpdates() }
+                .disabled(!AppUpdater.shared.canCheckForUpdates)
+        }
         CommandGroup(after: .newItem) {
             Button(tr("Add Project…")) { model.presentAddProject() }
                 .keyboardShortcut("o")
@@ -85,6 +89,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // Starts Sparkle: scheduled update checks run from here.
+        _ = AppUpdater.shared
         // Needed when the app is launched with `swift run`, without an .app bundle.
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)

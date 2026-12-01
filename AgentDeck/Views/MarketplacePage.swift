@@ -3,7 +3,7 @@ import AppKit
 import SwiftUI
 
 /// Skills from GitHub sources and MCP servers from the official registry, installable in one step.
-/// The only part of the app that uses the network, and only while it's open.
+/// Uses the network only while it's open (the other network use is Sparkle's update check).
 struct MarketplacePage: View {
     @Environment(AppModel.self) private var model
 

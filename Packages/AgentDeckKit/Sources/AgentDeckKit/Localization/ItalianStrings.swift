@@ -416,7 +416,7 @@ let italianStrings: [String: String] = [
     "Searching…": "Ricerca…",
     "Skill sources": "Fonti delle skill",
     "SKILL.md not found in {1}": "SKILL.md non trovato in {1}",
-    "Skills and MCP servers to install. The only feature that uses the network, and only while it's open.": "Skill e server MCP da installare. L'unica funzione che usa la rete, e solo quando è aperta.",
+    "Skills and MCP servers to install. Uses the network only while it's open.": "Skill e server MCP da installare. Usa la rete solo quando è aperto.",
     "Skills can contain scripts that the agent may run: check the content before installing.": "Le skill possono contenere script che l'agente può eseguire: controlla il contenuto prima di installare.",
     "Skills from {1}. Add more sources in Settings › General.": "Skill da {1}. Aggiungi altre fonti in Impostazioni › Generale.",
     "Source": "Sorgente",
@@ -512,4 +512,11 @@ let italianStrings: [String: String] = [
     "Removed {1} links. Backup in Settings › Backups.": "Rimossi {1} collegamenti. Backup in Impostazioni › Backup.",
     "Linked 1 new .agents skill for Claude Code": "Collegata 1 nuova skill di .agents per Claude Code",
     "Linked {1} new .agents skills for Claude Code": "Collegate {1} nuove skill di .agents per Claude Code",
+    // Updates (Sparkle)
+    "Updates": "Aggiornamenti",
+    "Check automatically": "Controlla automaticamente",
+    "Looks for a new version of AgentDeck once a day and asks before installing it": "Cerca una nuova versione di AgentDeck una volta al giorno e chiede prima di installarla",
+    "Version {1}": "Versione {1}",
+    "Check now for a new version": "Controlla subito se c'è una nuova versione",
+    "Check for Updates…": "Controlla aggiornamenti…",
 ]
