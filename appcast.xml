@@ -5,5 +5,18 @@
     <link>https://github.com/brokenicedev/agentdeck/releases</link>
     <description>AgentDeck updates</description>
     <language>en</language>
+    <item>
+      <title>0.2.0</title>
+      <pubDate>Tue, 01 Dec 2026 16:53:17 GMT</pubDate>
+      <sparkle:version>2</sparkle:version>
+      <sparkle:shortVersionString>0.2.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<p>update from github</p>]]></description>
+      <enclosure
+        url="https://github.com/brokenicedev/agentdeck/releases/download/v0.2.0/AgentDeck-0.2.0.dmg"
+        length="3908099"
+        type="application/octet-stream"
+        sparkle:edSignature="mXEOB42fV7a6i4y7oUz2k/Hp12uoTyXvgp0UfHs9NBelof8aeFzmTct2/8ln0GS8PJdJyOLgFmOnXcOlYs1mAw==" />
+    </item>
   </channel>
 </rss>
