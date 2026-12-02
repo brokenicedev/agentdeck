@@ -851,3 +851,20 @@ struct DividedForEach<Data: RandomAccessCollection, Content: View>: View where D
         }
     }
 }
+
+/// Claude Desktop doesn't read skills from disk: they're uploaded from its settings.
+/// Shown where skills are written, when Claude Desktop is installed.
+struct ClaudeDesktopSkillNote: View {
+    @Environment(AppModel.self) private var model
+    let kind: ItemKind
+
+    var body: some View {
+        if kind == .skill && model.installed.contains(.claudeDesktop) {
+            Label(tr("Claude Desktop: zip the skill folder and upload it from Settings → Capabilities → Skills."),
+                  systemImage: "info.circle")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}

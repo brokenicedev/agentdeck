@@ -129,7 +129,7 @@ struct NewItemSheet: View {
     private var plans: [CopyPlan] {
         guard let item else { return [] }
         return model.allScopes.filter(scopes.contains).flatMap { scope in
-            model.installed.filter(tools.contains).map { tool in model.plan(item, to: CopyTarget(scope: scope, tool: tool)) }
+            model.targetTools(for: draft.kind).filter(tools.contains).map { tool in model.plan(item, to: CopyTarget(scope: scope, tool: tool)) }
         }
     }
 
@@ -411,7 +411,7 @@ struct NewItemSheet: View {
             VStack(alignment: .leading, spacing: 8) {
                 SectionTitle(text: tr("For tools"))
                 FlowLayout(spacing: 6) {
-                    ForEach(model.installed) { tool in
+                    ForEach(model.targetTools(for: draft.kind)) { tool in
                         let selected = tools.contains(tool)
                         Button {
                             if selected { tools.remove(tool) } else { tools.insert(tool) }
@@ -434,6 +434,7 @@ struct NewItemSheet: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+                ClaudeDesktopSkillNote(kind: draft.kind)
             }
             .frame(width: 290)
         }
@@ -443,8 +444,10 @@ struct NewItemSheet: View {
 
     private func setDefaultTools() {
         // Claude Code by default; for MCP servers also the other tools that read MCP configs.
+        let available = model.targetTools(for: draft.kind)
+        tools.formIntersection(available)
         guard tools.isEmpty else { return }
-        if model.installed.contains(.claudeCode) { tools = [.claudeCode] } else if let first = model.installed.first { tools = [first] }
+        if available.contains(.claudeCode) { tools = [.claudeCode] } else if let first = available.first { tools = [first] }
     }
 
     private func fileCount(_ folder: URL) -> Int {

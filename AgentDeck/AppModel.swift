@@ -492,6 +492,12 @@ final class AppModel {
 
     // MARK: - Editors and files
 
+    /// Installed tools an item of `kind` can be written for. Claude Desktop has no skills folder
+    /// (skills are uploaded from its settings), so it's left out for skills.
+    func targetTools(for kind: ItemKind) -> [ToolID] {
+        kind == .skill ? installed.filter { $0 != .claudeDesktop } : installed
+    }
+
     /// Editors offered in Settings, when installed.
     static let knownEditors: [(id: String, name: String)] = [
         ("com.todesktop.230313mzl4w4u92", "Cursor"), ("com.microsoft.VSCode", "Visual Studio Code"),
