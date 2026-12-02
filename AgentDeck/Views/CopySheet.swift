@@ -87,11 +87,12 @@ struct CopySheet: View {
 
                 VStack(alignment: .leading, spacing: 8) {
                     SectionTitle(text: tr("For tool"))
-                    ToolChooser(selection: $tool, tools: model.installed)
+                    ToolChooser(selection: $tool, tools: model.targetTools(for: item.kind))
                     Text(tr("Destination and format depend on the tool: conversions are shown in the preview."))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
+                    ClaudeDesktopSkillNote(kind: item.kind)
                 }
                 .frame(width: 210)
             }
@@ -161,7 +162,8 @@ struct CopySheet: View {
             selectedScopes = [preset.scope]
         } else {
             // Default: same tool, no destination (the user chooses where).
-            tool = model.installed.contains(item.location.owner) ? item.location.owner : (model.installed.first ?? .claudeCode)
+            let available = model.targetTools(for: item.kind)
+            tool = available.contains(item.location.owner) ? item.location.owner : (available.first ?? .claudeCode)
         }
     }
 

@@ -367,6 +367,7 @@ let italianStrings: [String: String] = [
     "Description": "Descrizione",
     "Download": "Scarica",
     "e.g. release-notes": "es. release-notes",
+    "Claude Desktop: zip the skill folder and upload it from Settings → Capabilities → Skills.": "Claude Desktop: comprimi la cartella della skill in .zip e caricala da Impostazioni → Capacità → Skill.",
     "Each tool gets its own format and location; unsupported combinations are marked in the preview.": "Ogni tool riceve il suo formato e la sua posizione; le combinazioni non supportate sono segnalate nell'anteprima.",
     "Edit": "Modifica",
     "Edit · {1}": "Modifica · {1}",
