@@ -155,7 +155,11 @@ struct ItemDetailPage: View {
                         Chip(text: tr("Global"), systemImage: "globe", color: Theme.accent)
                     }
                     if item.isSymlink { Chip(text: "collegamento", systemImage: "link", color: .purple) }
-                    if item.location.readOnly { Chip(text: tr("built into the tool"), systemImage: "lock.fill") }
+                    if let plugin = item.location.pluginName {
+                        Chip(text: tr("from plugin {1}", plugin), systemImage: "puzzlepiece.extension")
+                    } else if item.location.readOnly {
+                        Chip(text: tr("built into the tool"), systemImage: "lock.fill")
+                    }
                 }
                 if let summary = item.summary, !summary.isEmpty {
                     Text(summary)
@@ -229,7 +233,11 @@ struct ItemDetailPage: View {
         if item.isSymlink, let target = item.resolvedURL {
             parts.append(tr("link to {1}", model.abbreviate(target.path)))
         }
-        if item.location.readOnly { parts.append(tr("not editable")) }
+        if let plugin = item.location.plugin {
+            parts.append(tr("plugin {1}: update or remove it with /plugin in Claude Code", plugin))
+        } else if item.location.readOnly {
+            parts.append(tr("not editable"))
+        }
         return parts.joined(separator: " · ")
     }
 

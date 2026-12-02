@@ -46,6 +46,14 @@ public enum Scanner {
             }
         }
 
+        // Skills, agents, commands and MCP servers of the plugins installed in Claude Code.
+        if installed.contains(.claudeCode) {
+            for location in InstalledPlugins.locations(scope: scope, home: home) where locations[location.id] == nil {
+                locations[location.id] = location
+                order.append(location.id)
+            }
+        }
+
         // 2. Read each location only once.
         var items: [ConfigItem] = []
         var issues: [ScanIssue] = []

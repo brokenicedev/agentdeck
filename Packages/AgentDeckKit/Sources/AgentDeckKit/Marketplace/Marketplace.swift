@@ -78,6 +78,10 @@ public enum SkillCatalog {
         let folderName = skill.path.isEmpty ? skill.source.repo : (skill.path as NSString).lastPathComponent
         let root = FileManager.default.temporaryDirectory.appending(path: "agentdeck-install-\(UUID().uuidString)")
         let destination = root.appending(path: folderName)
+        // Many files: one archive of the repository instead of a request per file.
+        if skill.files.count > archiveThreshold {
+            return try await downloadArchive(skill, to: destination)
+        }
         for file in skill.files {
             let relative = skill.path.isEmpty ? file : String(file.dropFirst(skill.path.count + 1))
             let data = try await client.raw(skill.source, branch: skill.branch, path: file)
@@ -85,6 +89,43 @@ public enum SkillCatalog {
             try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
             try data.write(to: target)
         }
+        return destination
+    }
+
+    static let archiveThreshold = 40
+
+    /// Downloads the repository's tar.gz (codeload, not counted against the API limit) and keeps only the skill folder.
+    static func downloadArchive(_ skill: MarketplaceSkill, to destination: URL) async throws -> URL {
+        let fm = FileManager.default
+        let archiveURL = "https://codeload.github.com/\(skill.source.owner)/\(skill.source.repo)/tar.gz/\(skill.branch)"
+        guard let url = URL(string: archiveURL) else { throw GitHubError(status: 0, url: archiveURL) }
+        var request = URLRequest(url: url)
+        request.setValue("AgentDeck", forHTTPHeaderField: "User-Agent")
+        request.timeoutInterval = 120
+        let (file, response) = try await URLSession.shared.download(for: request)
+        defer { try? fm.removeItem(at: file) }
+        if let http = response as? HTTPURLResponse, http.statusCode != 200 {
+            throw GitHubError(status: http.statusCode, url: archiveURL)
+        }
+
+        let extracted = destination.deletingLastPathComponent().appending(path: ".archive")
+        try fm.createDirectory(at: extracted, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: extracted) }
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/tar")
+        process.arguments = ["-xzf", file.path, "-C", extracted.path]
+        process.standardError = FileHandle.nullDevice
+        try process.run()
+        process.waitUntilExit()
+        guard process.terminationStatus == 0,
+              let top = try fm.contentsOfDirectory(at: extracted, includingPropertiesForKeys: nil).first else {
+            throw GitHubError(status: 0, url: archiveURL)
+        }
+        let source = skill.path.isEmpty ? top : top.appending(path: skill.path)
+        guard fm.fileExists(atPath: source.appending(path: "SKILL.md").path) else {
+            throw GitHubError(status: 404, url: tr("SKILL.md not found in {1}", skill.source.displayName))
+        }
+        try fm.moveItem(at: source, to: destination)
         return destination
     }
 

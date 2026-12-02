@@ -49,6 +49,15 @@ public struct GitHubRef: Codable, Hashable, Sendable, Identifiable {
     }
 }
 
+/// A repository found by a GitHub search.
+public struct GitHubRepository: Hashable, Sendable, Identifiable {
+    public var ref: GitHubRef
+    public var summary: String?
+    public var stars: Int
+    public var url: URL?
+    public var id: String { ref.id }
+}
+
 public struct GitHubTreeEntry: Hashable, Sendable {
     public var path: String
     public var isFile: Bool
@@ -84,6 +93,24 @@ public actor GitHubClient {
         return entries.compactMap { entry in
             guard let path = entry["path"]?.stringValue else { return nil }
             return GitHubTreeEntry(path: path, isFile: entry["type"]?.stringValue == "blob")
+        }
+    }
+
+    /// Repositories matching `query` (GitHub search, best match first).
+    /// The search API has its own limit (10 requests a minute without a token, 30 with one).
+    public func searchRepositories(_ query: String, limit: Int = 12) async throws -> [GitHubRepository] {
+        var components = URLComponents(string: "https://api.github.com/search/repositories")!
+        components.queryItems = [URLQueryItem(name: "q", value: query), URLQueryItem(name: "per_page", value: String(limit))]
+        guard let url = components.url?.absoluteString else { return [] }
+        let data = try await api(url)
+        let items = (try? JSONValue.parse(data))?["items"]?.arrayValue ?? []
+        return items.compactMap { item in
+            guard let fullName = item["full_name"]?.stringValue, let ref = GitHubRef.parse(fullName) else { return nil }
+            return GitHubRepository(
+                ref: ref, summary: item["description"]?.stringValue,
+                stars: item["stargazers_count"].flatMap { if case .number(let n) = $0 { Int(n) } else { nil } } ?? 0,
+                url: item["html_url"]?.stringValue.flatMap(URL.init(string:))
+            )
         }
     }
 

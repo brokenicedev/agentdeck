@@ -60,6 +60,8 @@ public enum AgentLauncher {
         let directories = [
             home.appending(path: ".local/bin").path, "/opt/homebrew/bin", "/usr/local/bin",
             home.appending(path: ".claude/local").path, home.appending(path: ".cursor/bin").path,
+            home.appending(path: ".npm-global/bin").path, home.appending(path: ".bun/bin").path,
+            home.appending(path: ".volta/bin").path,
         ]
         let fm = FileManager.default
         for name in names {

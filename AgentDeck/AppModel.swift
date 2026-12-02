@@ -55,6 +55,8 @@ final class AppModel {
 
     private(set) var state: AppState
     private(set) var installed: [ToolID] = []
+    /// Tools whose app or CLI is gone but whose files are still there: still read, never a target.
+    private(set) var configOnly: [ToolID] = []
     private(set) var results: [Scope: ScanResult] = [:]
     private(set) var scanning: Set<Scope> = []
     private(set) var suggestions: [String] = []
@@ -166,7 +168,7 @@ final class AppModel {
 
     /// Visible items of a scope (without built-in ones, if hidden).
     func items(in scope: Scope) -> [ConfigItem] {
-        (results[scope]?.items ?? []).filter { showBuiltIns || !$0.location.readOnly }
+        (results[scope]?.items ?? []).filter { showBuiltIns || !$0.location.isBuiltIn }
     }
 
     /// All visible items: global and from every project.
@@ -179,7 +181,7 @@ final class AppModel {
     }
 
     var builtInCount: Int {
-        results[.global]?.items.filter(\.location.readOnly).count ?? 0
+        results[.global]?.items.filter(\.location.isBuiltIn).count ?? 0
     }
 
     /// The same item (kind and name) in other locations.
@@ -232,7 +234,18 @@ final class AppModel {
     // MARK: - Scanning
 
     func refreshInstalledTools() {
-        installed = ToolID.allCases.filter { $0.isInstalled(home: home) }
+        let presence = ToolID.allCases.map { ($0, $0.presence(home: home)) }
+        installed = presence.filter { $0.1 == .installed }.map(\.0)
+        configOnly = presence.filter { $0.1 == .configOnly }.map(\.0)
+    }
+
+    func presence(of tool: ToolID) -> ToolPresence {
+        installed.contains(tool) ? .installed : configOnly.contains(tool) ? .configOnly : .absent
+    }
+
+    /// Tools with something to read: installed, or with files left behind.
+    var detectedTools: [ToolID] {
+        ToolID.allCases.filter { installed.contains($0) || configOnly.contains($0) }
     }
 
     func rescanAll() {
@@ -258,11 +271,11 @@ final class AppModel {
     func rescan(_ scope: Scope) {
         scanning.insert(scope)
         let rules = rules
-        let installed = Set(installed)
+        let detected = Set(detectedTools)
         let home = home
         Task {
             let result = await Task.detached(priority: .userInitiated) {
-                Scanner.scan(scope: scope, rules: rules, installed: installed, home: home)
+                Scanner.scan(scope: scope, rules: rules, installed: detected, home: home)
             }.value
             results[scope] = result
             scanning.remove(scope)
