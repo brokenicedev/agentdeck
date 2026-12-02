@@ -295,7 +295,9 @@ private struct ItemRow: View {
                         if item.isSymlink {
                             Badge(text: "link", color: .purple, systemImage: "link")
                         }
-                        if item.location.readOnly {
+                        if let plugin = item.location.pluginName {
+                            Badge(text: tr("plugin {1}", plugin), systemImage: "puzzlepiece.extension")
+                        } else if item.location.readOnly {
                             Badge(text: "integrata", systemImage: "lock.fill")
                         } else if let label = item.location.label {
                             Badge(text: tr(label))

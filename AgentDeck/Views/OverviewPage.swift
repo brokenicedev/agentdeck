@@ -4,6 +4,14 @@ import SwiftUI
 struct OverviewPage: View {
     @Environment(AppModel.self) private var model
 
+    private func presenceDetail(_ presence: ToolPresence, count: Int) -> String {
+        switch presence {
+        case .installed: tr("Installed · {1} global items", String(count))
+        case .configOnly: tr("Only its files are left · app or CLI not found")
+        case .absent: tr("Not found on this Mac")
+        }
+    }
+
     var body: some View {
         Page(description: tr("{1} · {2} tools detected · {3} projects", greeting, String(model.installed.count), String(model.projects.count))) {
             HStack(spacing: 10) {
@@ -27,16 +35,16 @@ struct OverviewPage: View {
                     .buttonStyle(.soft)
             } content: {
                 DividedForEach(ToolID.allCases) { tool in
-                    let installed = model.installed.contains(tool)
+                    let presence = model.presence(of: tool)
                     let count = model.items(in: .global).filter { $0.readers.contains(tool) }.count
                     HStack(spacing: 0) {
                         ToolGlyph(tool: tool, size: 26)
                             .padding(.leading, 18)
-                            .saturation(installed ? 1 : 0)
+                            .saturation(presence == .installed ? 1 : 0)
                         CheckRow(
                             title: tool.displayName,
-                            detail: installed ? tr("Installed · {1} global items", String(count)) : tr("Not found on this Mac"),
-                            status: installed ? .ok : .neutral
+                            detail: presenceDetail(presence, count: count),
+                            status: presence == .installed ? .ok : presence == .configOnly ? .warning : .neutral
                         )
                     }
                 }

@@ -44,6 +44,15 @@ struct NewItemDraft {
         return draft
     }
 
+    /// MCP server declared by a Claude Code plugin.
+    static func from(pluginServer name: String, config: JSONObject, origin: String) -> NewItemDraft {
+        var draft = NewItemDraft(kind: .mcp)
+        draft.name = name
+        draft.origin = origin
+        applyMCPConfig(config, to: &draft)
+        return draft
+    }
+
     private static func applyMCPConfig(_ config: JSONObject, to draft: inout NewItemDraft) {
         if let url = config["url"]?.stringValue {
             draft.remote = true

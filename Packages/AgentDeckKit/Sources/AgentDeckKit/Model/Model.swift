@@ -25,25 +25,64 @@ public enum ToolID: String, Codable, CaseIterable, Sendable, Identifiable, Compa
         allCases.firstIndex(of: lhs)! < allCases.firstIndex(of: rhs)!
     }
 
+    /// Installed only when its app or CLI is on the Mac. Its configuration folder alone isn't enough:
+    /// deleting an app leaves its files in the home folder.
     public func isInstalled(home: URL) -> Bool {
+        presence(home: home) == .installed
+    }
+
+    public func presence(home: URL) -> ToolPresence {
+        if hasAppOrCLI(home: home) { return .installed }
         let fm = FileManager.default
-        func exists(_ relative: String) -> Bool {
-            fm.fileExists(atPath: home.appending(path: relative).path)
+        return configPaths.contains { fm.fileExists(atPath: home.appending(path: $0).path) } ? .configOnly : .absent
+    }
+
+    /// Files the tool leaves in the home folder (relative paths).
+    var configPaths: [String] {
+        switch self {
+        case .claudeCode: [".claude", ".claude.json"]
+        case .cursor: [".cursor"]
+        case .codex: [".codex"]
+        case .claudeDesktop: ["Library/Application Support/Claude/claude_desktop_config.json"]
         }
+    }
+
+    private func hasAppOrCLI(home: URL) -> Bool {
+        let fm = FileManager.default
         func app(_ name: String) -> Bool {
-            fm.fileExists(atPath: "/Applications/\(name).app") || exists("Applications/\(name).app")
+            fm.fileExists(atPath: "/Applications/\(name).app") || fm.fileExists(atPath: home.appending(path: "Applications/\(name).app").path)
+        }
+        func cli(_ names: [String]) -> Bool {
+            AgentLauncher.findExecutable(names: names, home: home) != nil
+        }
+        /// An extension of VS Code or Cursor that bundles the tool.
+        func editorExtension(_ prefix: String) -> Bool {
+            [".vscode/extensions", ".cursor/extensions"].contains { folder in
+                let names = (try? fm.contentsOfDirectory(atPath: home.appending(path: folder).path)) ?? []
+                return names.contains { $0.hasPrefix(prefix) }
+            }
         }
         switch self {
         case .claudeCode:
-            return exists(".claude") || exists(".claude.json") || exists(".local/bin/claude")
+            // Claude Desktop includes Claude Code.
+            return cli(["claude"]) || app("Claude") || editorExtension("anthropic.claude-code-")
         case .cursor:
-            return app("Cursor") || exists(".cursor")
+            return app("Cursor") || cli(["cursor-agent"])
         case .codex:
-            return exists(".codex") || app("Codex")
+            return app("Codex") || cli(["codex"]) || editorExtension("openai.chatgpt-")
         case .claudeDesktop:
-            return app("Claude") || exists("Library/Application Support/Claude/claude_desktop_config.json")
+            return app("Claude")
         }
     }
+}
+
+/// Whether a tool is on this Mac.
+public enum ToolPresence: Sendable, Equatable {
+    /// Its app or CLI is installed.
+    case installed
+    /// Only the files it left behind (e.g. after deleting the app).
+    case configOnly
+    case absent
 }
 
 // MARK: - Item kinds
@@ -268,10 +307,18 @@ public struct SourceLocation: Hashable, Sendable, Identifiable {
     public var label: String?
     public var exists = false
     public var itemCount = 0
+    /// Claude Code plugin the location belongs to (`name@marketplace`): read-only, managed with `/plugin`.
+    public var plugin: String?
 
     public var id: String {
         "\(url.path)#\(keyPath.joined(separator: "."))#\(kind.rawValue)"
     }
+
+    /// Read-only because it ships with the tool (not because it comes from a plugin).
+    public var isBuiltIn: Bool { readOnly && plugin == nil }
+
+    /// Plugin name without the marketplace.
+    public var pluginName: String? { plugin.map { String($0.split(separator: "@").first ?? Substring($0)) } }
 
     /// Readable path: relative to the project, or abbreviated with `~`.
     public func displayPath(home: URL) -> String {

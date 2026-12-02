@@ -22,7 +22,7 @@ struct ToolsPage: View {
                 }
             }
 
-            ForEach(model.installed) { tool in
+            ForEach(model.detectedTools) { tool in
                 let locations = global?.locations.filter { $0.readers.contains(tool) } ?? []
                 let projectRules = model.rules.filter { $0.tool == tool && $0.scope == .project }
                 SectionCard(tr("{1} · global paths", tool.displayName)) {
@@ -61,8 +61,17 @@ private struct ToolCard: View {
 
     private static let metrics: [ItemKind] = [.skill, .mcp, .rule, .instruction]
 
+    private func footer(_ presence: ToolPresence, locations: [SourceLocation]) -> String {
+        switch presence {
+        case .installed: tr("{1} of {2} global paths present", String(locations.filter(\.exists).count), String(locations.count))
+        case .configOnly: tr("App or CLI not found: only its files are left. It isn't offered as a destination.")
+        case .absent: tr("Not installed on this Mac")
+        }
+    }
+
     var body: some View {
-        let installed = model.installed.contains(tool)
+        let presence = model.presence(of: tool)
+        let installed = presence == .installed
         // Same visible items as in the rest of the app (without built-in skills, if hidden).
         let items = model.items(in: .global).filter { $0.readers.contains(tool) }
         let locations = global?.locations.filter { $0.readers.contains(tool) } ?? []
@@ -74,14 +83,14 @@ private struct ToolCard: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(tool.displayName).font(.headline)
                     HStack(spacing: 5) {
-                        StatusDot(active: installed)
-                        Text(installed ? tr("Installed") : tr("Not found"))
+                        StatusDot(active: presence != .absent, color: installed ? .green : .orange)
+                        Text(installed ? tr("Installed") : presence == .configOnly ? tr("Files only") : tr("Not found"))
                     }
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 }
                 Spacer()
-                if installed {
+                if presence != .absent {
                     Menu {
                         Button(tr("Show Paths")) { model.push(.paths(.global)) }
                         Divider()
@@ -104,7 +113,7 @@ private struct ToolCard: View {
                 ForEach(Self.metrics) { kind in
                     let count = items.filter { $0.kind == kind }.count
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(installed ? "\(count)" : "–")
+                        Text(presence != .absent ? "\(count)" : "–")
                             .font(.system(size: 20, weight: .bold, design: .rounded))
                             .monospacedDigit()
                             .foregroundStyle(count > 0 ? .primary : .tertiary)
@@ -119,16 +128,14 @@ private struct ToolCard: View {
 
             Divider()
 
-            Text(installed
-                 ? tr("{1} of {2} global paths present", String(locations.filter(\.exists).count), String(locations.count))
-                 : tr("Not installed on this Mac"))
+            Text(footer(presence, locations: locations))
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .card()
-        .opacity(installed ? 1 : 0.6)
+        .opacity(presence == .absent ? 0.6 : 1)
         .sheet(isPresented: $resetting) {
             ResetSheet(tool: tool)
         }
