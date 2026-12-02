@@ -12,9 +12,8 @@ case "${1:-release}" in
 esac
 
 if [ ! -f Resources/AppIcon.icns ]; then
-  swift scripts/make-icon.swift . >/dev/null
-  iconutil -c icns Resources/AppIcon.iconset -o Resources/AppIcon.icns
-  rm -rf Resources/AppIcon.iconset
+  echo "Resources/AppIcon.icns is missing (the Deck suite icon, source Resources/AppIcon.svg)." >&2
+  exit 1
 fi
 
 DERIVED="build/local"
