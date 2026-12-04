@@ -19,13 +19,13 @@
 		311F6A820D89636F7597B35B /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28764F162D87CEBB4902863D /* AppModel.swift */; };
 		3171F90FFF917DCB1221A32A /* MenuBarPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84DFF225F09F0853077E68C3 /* MenuBarPanel.swift */; };
 		464A984F960640C1BFE47ADE /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = CCD6A8A14B8F1F7079973CE0 /* Sparkle */; };
-		7A1B2C3D4E5F60001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 7A1B2C3D4E5F60002 /* Assets.xcassets */; };
-		7A1B2C3D4E5F60003 /* DeckDesign in Frameworks */ = {isa = PBXBuildFile; productRef = 7A1B2C3D4E5F60007 /* DeckDesign */; };
-		7A1B2C3D4E5F60004 /* DeckLocalization in Frameworks */ = {isa = PBXBuildFile; productRef = 7A1B2C3D4E5F60008 /* DeckLocalization */; };
 		5E063E32C7CEE024C305B12B /* GuideContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23639E91C4A19B7A20784B17 /* GuideContent.swift */; };
 		5EE030E9674BA32B6721CFD4 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07B681F85953695A7A2E3694 /* SettingsView.swift */; };
 		619B58A3F5B54D0C031AC5DB /* RunAgentSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE290C50BFE24A38FCE530FC /* RunAgentSheet.swift */; };
 		64E37500E3343A3DD2B2BE0C /* GuideContent+Italian.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68ED4B649AF29EFBF476373E /* GuideContent+Italian.swift */; };
+		7A1B2C3D4E5F60001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 7A1B2C3D4E5F60002 /* Assets.xcassets */; };
+		7A1B2C3D4E5F60003 /* DeckDesign in Frameworks */ = {isa = PBXBuildFile; productRef = 7A1B2C3D4E5F60007 /* DeckDesign */; };
+		7A1B2C3D4E5F60004 /* DeckLocalization in Frameworks */ = {isa = PBXBuildFile; productRef = 7A1B2C3D4E5F60008 /* DeckLocalization */; };
 		8328110240CFCF30B9902A82 /* ResetSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17D16DF4C298BB8D6942E049 /* ResetSheet.swift */; };
 		84B8F667398E19B0A2202FAC /* AppTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C2A7CF3288C53EF90543881 /* AppTheme.swift */; };
 		93C5169AAF9F0F054F95F70D /* CopySheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E509A9CD2FA1DBF9F7A7A4D /* CopySheet.swift */; };
@@ -60,6 +60,7 @@
 		5F3CBFF21CDB184F4BB0E04D /* GuideContent+English.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GuideContent+English.swift"; sourceTree = "<group>"; };
 		640A788653B23D10C55A043C /* ScopePage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScopePage.swift; sourceTree = "<group>"; };
 		68ED4B649AF29EFBF476373E /* GuideContent+Italian.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GuideContent+Italian.swift"; sourceTree = "<group>"; };
+		7A1B2C3D4E5F60002 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		8354ECB825AD6B49CE56B5AC /* SkillsCLIPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkillsCLIPage.swift; sourceTree = "<group>"; };
 		84DFF225F09F0853077E68C3 /* MenuBarPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarPanel.swift; sourceTree = "<group>"; };
 		85BA7B16587E6C94BECB5B0D /* MarketplacePage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketplacePage.swift; sourceTree = "<group>"; };
@@ -74,7 +75,6 @@
 		F7CC1E9AC0036AEA36CDD80F /* ProjectsPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectsPage.swift; sourceTree = "<group>"; };
 		FA7BDB27A7932F1370D2229E /* OverviewPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverviewPage.swift; sourceTree = "<group>"; };
 		FA9EE352924F569A2ADA8F3D /* AgentDeckKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = AgentDeckKit; path = Packages/AgentDeckKit; sourceTree = SOURCE_ROOT; };
-		7A1B2C3D4E5F60002 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		FCA258DE6C72ACF8A442AA77 /* ReadsPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadsPage.swift; sourceTree = "<group>"; };
 		FE290C50BFE24A38FCE530FC /* RunAgentSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunAgentSheet.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -377,6 +377,7 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 5;
 				DEVELOPMENT_TEAM = 9V7GQ329MP;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -386,6 +387,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
+				MARKETING_VERSION = 0.2.3;
 				PRODUCT_BUNDLE_IDENTIFIER = it.brokenice.agentdeck;
 				PRODUCT_NAME = AgentDeck;
 				SDKROOT = macosx;
@@ -457,6 +459,7 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 5;
 				DEVELOPMENT_TEAM = 9V7GQ329MP;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -466,6 +469,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
+				MARKETING_VERSION = 0.2.3;
 				PRODUCT_BUNDLE_IDENTIFIER = it.brokenice.agentdeck;
 				PRODUCT_NAME = AgentDeck;
 				SDKROOT = macosx;
@@ -503,14 +507,6 @@
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCRemoteSwiftPackageReference section */
-		7A1B2C3D4E5F60005 /* XCRemoteSwiftPackageReference "deckkit" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/brokenicedev/deckkit.git";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 0.2.1;
-			};
-		};
 		6E5380F4ED4E8B7E51E62B6F /* XCRemoteSwiftPackageReference "Sparkle" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/sparkle-project/Sparkle";
@@ -519,13 +515,17 @@
 				minimumVersion = 2.7.0;
 			};
 		};
+		7A1B2C3D4E5F60005 /* XCRemoteSwiftPackageReference "deckkit" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/brokenicedev/deckkit.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 0.2.1;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
-		ACFD2C65C49E65F4AA3C2088 /* AgentDeckKit */ = {
-			isa = XCSwiftPackageProductDependency;
-			productName = AgentDeckKit;
-		};
 		7A1B2C3D4E5F60007 /* DeckDesign */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 7A1B2C3D4E5F60005 /* XCRemoteSwiftPackageReference "deckkit" */;
@@ -535,6 +535,10 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 7A1B2C3D4E5F60005 /* XCRemoteSwiftPackageReference "deckkit" */;
 			productName = DeckLocalization;
+		};
+		ACFD2C65C49E65F4AA3C2088 /* AgentDeckKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = AgentDeckKit;
 		};
 		CCD6A8A14B8F1F7079973CE0 /* Sparkle */ = {
 			isa = XCSwiftPackageProductDependency;
