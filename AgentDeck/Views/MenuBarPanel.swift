@@ -1,5 +1,6 @@
 import AgentDeckKit
 import AppKit
+import DeckDesign
 import SwiftUI
 
 /// Menu bar panel: tools, projects and quick actions, even with the window closed.
@@ -55,7 +56,7 @@ struct MenuBarPanel: View {
                 .help(tr("Settings"))
                 Button {
                     model.guideTopic = .menuBar
-                    openWindow(id: "guide")
+                    openWindow(id: DeckGuide.windowID)
                     NSApp.activate(ignoringOtherApps: true)
                 } label: {
                     Image(systemName: "questionmark")

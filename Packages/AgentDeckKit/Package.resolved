@@ -1,0 +1,15 @@
+{
+  "originHash" : "5c3db53d0129159c1d3c8611a848948a357ce61ae97f20b114654df5f8e2c26c",
+  "pins" : [
+    {
+      "identity" : "deckkit",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/brokenicedev/deckkit.git",
+      "state" : {
+        "revision" : "ff8c096e22f20e41af98cf57cf3c69609dd918b8",
+        "version" : "0.2.1"
+      }
+    }
+  ],
+  "version" : 3
+}

@@ -9,8 +9,16 @@ let package = Package(
     products: [
         .library(name: "AgentDeckKit", targets: ["AgentDeckKit"]),
     ],
+    dependencies: [
+        .package(url: "https://github.com/brokenicedev/deckkit.git", from: "0.2.1"),
+    ],
     targets: [
-        .target(name: "AgentDeckKit"),
+        .target(
+            name: "AgentDeckKit",
+            dependencies: [
+                .product(name: "DeckLocalization", package: "deckkit"),
+            ]
+        ),
         .testTarget(name: "AgentDeckKitTests", dependencies: ["AgentDeckKit"]),
     ]
 )

@@ -136,6 +136,7 @@ final class AppModel {
     private(set) var agentsInventories: [Scope: [SkillsCLI.Entry]] = [:]
 
     init() {
+        Localization.register(italianStrings, for: .italian)
         let support = StateStore.applicationSupportDirectory()
         store = StateStore(url: support.appending(path: "state.json"))
         backups = BackupService(root: support.appending(path: "Backups"))

@@ -1,5 +1,6 @@
 import AgentDeckKit
 import AppKit
+import DeckDesign
 import SwiftUI
 
 /// Window: the theme background covers everything; on top, the glass sidebar and the content.
@@ -146,9 +147,9 @@ private struct PageHeaderBar: View {
             if let actions {
                 HStack(spacing: 8) { actions }
             }
-            HeaderIconButton(systemImage: "questionmark", help: tr("Help for this section (⌘?)")) {
+            DeckHelpToolbarButton {
                 model.guideTopic = model.currentGuideTopic
-                openWindow(id: "guide")
+                openWindow(id: DeckGuide.windowID)
             }
         }
         .padding(.leading, 32 + leadingInset)
@@ -196,10 +197,18 @@ struct SidebarView: View {
             .padding(.horizontal, 12)
             .frame(height: 52)
 
-            Text("AgentDeck")
-                .font(.system(size: 15, weight: .bold))
-                .padding(.horizontal, 18)
-                .padding(.bottom, 10)
+            HStack(spacing: 8) {
+                Image("AppToolbarMark")
+                    .resizable()
+                    .renderingMode(.template)
+                    .aspectRatio(contentMode: .fit)
+                    .frame(width: 22, height: 22)
+                    .foregroundStyle(.primary)
+                Text("AgentDeck")
+                    .font(.system(size: 15, weight: .bold))
+            }
+            .padding(.horizontal, 18)
+            .padding(.bottom, 10)
 
             ScrollView {
                 VStack(spacing: 2) {

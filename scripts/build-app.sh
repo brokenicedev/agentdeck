@@ -11,8 +11,8 @@ case "${1:-release}" in
   *) echo "Usage: $0 [release|debug]" >&2; exit 1 ;;
 esac
 
-if [ ! -f Resources/AppIcon.icns ]; then
-  echo "Resources/AppIcon.icns is missing (the Deck suite icon, source Resources/AppIcon.svg)." >&2
+if [ ! -f AgentDeck/Assets.xcassets/AppIcon.appiconset/icon_1024.png ]; then
+  echo "App icon missing — run: swift scripts/generate_app_icons.swift (master: ../icons/agentdeck-icon.png)" >&2
   exit 1
 fi
 

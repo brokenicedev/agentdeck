@@ -98,15 +98,16 @@ scripts/build-app.sh                           # builds dist/AgentDeck.app (rele
 scripts/release-dmg.sh                         # signed + notarized dist/AgentDeck-<version>.dmg
 ```
 
-Requirements: macOS 14+, Xcode with Swift 6. The only third-party dependency is
-[Sparkle](https://sparkle-project.org) (Swift package, app target only) for updates.
+Requirements: macOS 14+, Xcode with Swift 6. Swift packages (resolved from GitHub): [DeckKit](https://github.com/brokenicedev/deckkit)
+(`DeckLocalization`, `DeckDesign`; pin `0.2.1` or newer within 0.x) and [Sparkle](https://sparkle-project.org) (app target only, updates).
 The version is `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` in the project (target › General › Identity).
 
 ### Layout
 
 - `AgentDeck.xcodeproj` — the app target (team Brokenice, hardened runtime, no sandbox).
 - `AgentDeck/` — the SwiftUI app (`Views/`, `Guide/`).
-- `Resources/` — `Info.plist` and the app icon (`AppIcon.icns`, the Deck suite "Ad" icon; source `AppIcon.svg`).
+- `Resources/` — `Info.plist`, `AppIcon.svg` (copy of suite master; source of truth: `../icons/agentdeck-icon.svg`).
+- `AgentDeck/Assets.xcassets` — `AppIcon` (regenerate with `swift scripts/generate_app_icons.swift`) and `AppToolbarMark`.
 - `Packages/AgentDeckKit` — local Swift package with the pure logic, no UI, and its tests:
   - `Catalog/Catalog.swift` — **the map of where each tool reads**. Adding a tool or a path happens here.
   - `Scanning/` — reading from disk. `Copying/` — copy planning, conversions, writing.
@@ -114,7 +115,7 @@ The version is `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` in the project (t
   - `Marketplace/` — GitHub client (cache, rate limits, Keychain/gh token), skill catalog, MCP registry.
   - `Copying/Creator.swift` — new items are built as virtual Claude Code items and installed through the copy engine.
   - `JSON/`, `Parsing/` — order-preserving JSON, minimal TOML, lenient frontmatter.
-  - `Localization/` — in-app localization (`tr`) and the Italian dictionary.
+  - `Localization/ItalianStrings.swift` — Italian dictionary registered with **DeckKit** `DeckLocalization` at launch.
 
 New Swift files in `AgentDeck/` must be added to the app target in Xcode; files in `Packages/AgentDeckKit`
 are picked up automatically by SwiftPM.
@@ -127,7 +128,9 @@ English text is the key in code; other languages are dictionaries.
 - In code, wrap every user-facing string in `tr("English text")`. Use `{1}`, `{2}`… for values:
   `tr("Copied {1} items", String(count))`, and `trCount(count, one:, other:)` for plurals.
 - Add the Italian translation to `Packages/AgentDeckKit/Sources/AgentDeckKit/Localization/ItalianStrings.swift`
-  (missing keys fall back to English).
+  (registered in `AppModel.init`; missing keys fall back to English).
+
+Icons (suite `../icons/`): run `swift scripts/generate_app_icons.swift` for dock/Finder `AppIcon`; toolbar mark is `AppToolbarMark` in the asset catalog (`icons/toolbar/agentdeck`).
 - The help content lives in `AgentDeck/Guide/GuideContent+English.swift` and
   `GuideContent+Italian.swift`: **when you add or change a feature, update both.**
 

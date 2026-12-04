@@ -1,7 +1,7 @@
 // Generated from the app's English strings. Key = English text used in code, value = Italian.
 // When you add a `tr("…")` in code, add its Italian translation here.
 
-let italianStrings: [String: String] = [
+public let italianStrings: [String: String] = [
     " · not installed": " · non installato",
     " · {1} plain-text values": " · {1} valori in chiaro",
     "(file too large to preview: {1} KB)": "(file troppo grande per l'anteprima: {1} KB)",

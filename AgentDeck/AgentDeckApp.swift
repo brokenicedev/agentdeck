@@ -1,5 +1,6 @@
 import AgentDeckKit
 import AppKit
+import DeckDesign
 import SwiftUI
 
 @main
@@ -17,15 +18,21 @@ struct AgentDeckApp: App {
         .windowStyle(.hiddenTitleBar)
         .commands {
             AppCommands(model: model)
-            HelpCommands(model: model)
+        }
+        .commands {
+            let _ = model.language
+            DeckHelpCommands(appName: "AgentDeck", prepare: {
+                model.guideTopic = model.currentGuideTopic
+            })
         }
 
-        Window(tr("AgentDeck Help"), id: "guide") {
+        Window(DeckGuide.menuTitle(appName: "AgentDeck"), id: DeckGuide.windowID) {
             GuideView()
                 .environment(model)
+                .deckGuideWindowFrame()
         }
         .windowStyle(.hiddenTitleBar)
-        .defaultSize(width: 980, height: 680)
+        .defaultSize(width: DeckGuide.defaultWidth, height: DeckGuide.defaultHeight)
 
         Settings {
             SettingsView()
@@ -36,7 +43,10 @@ struct AgentDeckApp: App {
             MenuBarPanel()
                 .environment(model)
         } label: {
-            Image(systemName: "rectangle.stack.fill")
+            Image("AppToolbarMark")
+                .resizable()
+                .renderingMode(.template)
+                .frame(width: 18, height: 18)
         }
         .menuBarExtraStyle(.window)
     }
@@ -63,23 +73,6 @@ struct AppCommands: Commands {
     }
 }
 
-/// Help menu › AgentDeck Help (⌘?).
-struct HelpCommands: Commands {
-    let model: AppModel
-    @Environment(\.openWindow) private var openWindow
-
-    var body: some Commands {
-        let _ = model.language
-        CommandGroup(replacing: .help) {
-            Button(tr("AgentDeck Help")) {
-                model.guideTopic = model.currentGuideTopic
-                openWindow(id: "guide")
-            }
-            .keyboardShortcut("?", modifiers: .command)
-        }
-    }
-}
-
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var observers: [NSObjectProtocol] = []
@@ -89,6 +82,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        dismissStrayGuideWindows()
         // Starts Sparkle: scheduled update checks run from here.
         _ = AppUpdater.shared
         // Needed when the app is launched with `swift run`, without an .app bundle.
@@ -108,6 +102,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         observers.append(center.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { [weak self] in self?.updateDockIcon(closing: nil) }
         })
+    }
+
+    private func dismissStrayGuideWindows() {
+        for window in NSApp.windows where window.identifier?.rawValue == DeckGuide.windowID {
+            window.orderOut(nil)
+        }
     }
 
     /// With the menu bar icon, the app keeps running even after closing the window.
